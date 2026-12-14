@@ -1,0 +1,1728 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GESTEAU</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+         background: #f0f4f8; color: #1a202c; font-size: 14px; }
+  .hidden { display: none !important; }
+  button { cursor: pointer; border: none; border-radius: 6px; padding: 8px 14px; font-size: 14px; font-weight: 500; }
+  .btn-primary { background: #1e88e5; color: white; }
+  .btn-primary:hover { background: #1565c0; }
+  .btn-secondary { background: #e2e8f0; color: #1a202c; }
+  .btn-secondary:hover { background: #cbd5e0; }
+  .btn-danger { background: #e53935; color: white; }
+  .btn-danger:hover { background: #c62828; }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  input, select, textarea {
+    padding: 8px 10px; border: 1px solid #cbd5e0; border-radius: 6px;
+    font-size: 14px; width: 100%; font-family: inherit; background: white;
+  }
+  input:focus, select:focus, textarea:focus { outline: 2px solid #1e88e5; border-color: transparent; }
+  label { display: block; font-size: 12px; font-weight: 600; color: #4a5568; margin-bottom: 4px; margin-top: 10px; }
+  table { width: 100%; border-collapse: collapse; background: white; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+  th { background: #edf2f7; font-size: 12px; text-transform: uppercase; color: #4a5568; font-weight: 600; }
+  tr:hover td { background: #f7fafc; }
+
+  /* ===== LOGIN ===== */
+  #loginView { min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #1e88e5 0%, #0d47a1 100%); padding: 20px; }
+  .login-card { background: white; padding: 40px; border-radius: 12px; width: 100%;
+    max-width: 400px; box-shadow: 0 20px 50px rgba(0,0,0,0.2); }
+  .login-card h1 { color: #1e88e5; text-align: center; font-size: 32px; margin-bottom: 6px; }
+  .login-card p { text-align: center; color: #718096; margin-bottom: 24px; font-size: 13px; }
+  .login-card button { width: 100%; margin-top: 20px; padding: 12px; font-size: 15px; }
+
+  /* ===== LAYOUT ===== */
+  .app-header { background: #1e88e5; color: white; padding: 14px 24px;
+    display: flex; justify-content: space-between; align-items: center; }
+  .app-header h1 { font-size: 22px; }
+  .app-header .user { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+  .role-badge { background: rgba(255,255,255,0.2); padding: 3px 8px; border-radius: 4px; font-size: 11px; }
+  .app-nav { background: white; border-bottom: 1px solid #e2e8f0; padding: 0 24px; overflow-x: auto; white-space: nowrap; }
+  .nav-btn { background: none; color: #4a5568; padding: 14px 16px; border-bottom: 3px solid transparent;
+    border-radius: 0; font-size: 14px; font-weight: 500; }
+  .nav-btn:hover { color: #1e88e5; background: #f7fafc; }
+  .nav-btn.active { color: #1e88e5; border-bottom-color: #1e88e5; }
+  .app-main { padding: 24px; max-width: 1400px; margin: 0 auto; }
+
+  /* ===== CARDS ===== */
+  .card { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 20px; }
+  .card h2 { font-size: 18px; color: #1a202c; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  @media (max-width: 800px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+  .stat { background: white; padding: 18px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+  .stat .label { font-size: 12px; color: #718096; text-transform: uppercase; margin-bottom: 8px; }
+  .stat .value { font-size: 26px; font-weight: 700; color: #1e88e5; }
+
+  /* ===== MODALS ===== */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100;
+    display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .modal-content { background: white; border-radius: 10px; padding: 24px;
+    width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; }
+  .modal-content h3 { margin-bottom: 16px; font-size: 18px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+
+  /* ===== TOAST ===== */
+  #toast { position: fixed; bottom: 24px; right: 24px; background: #1a202c; color: white;
+    padding: 12px 20px; border-radius: 8px; z-index: 200; opacity: 0;
+    transition: opacity 0.3s; font-size: 14px; max-width: 400px; }
+  #toast.show { opacity: 1; }
+  #toast.error { background: #e53935; }
+  #toast.success { background: #43a047; }
+
+  /* ===== FORM ROW ===== */
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
+
+  /* ===== SEARCH ===== */
+  .search-box { position: relative; }
+  .search-results { position: absolute; top: 100%; left: 0; right: 0; background: white;
+    border: 1px solid #cbd5e0; border-radius: 6px; max-height: 260px; overflow-y: auto;
+    z-index: 50; box-shadow: 0 6px 20px rgba(0,0,0,0.1); }
+  .search-results div { padding: 10px 12px; cursor: pointer; border-bottom: 1px solid #edf2f7; }
+  .search-results div:hover { background: #f0f4f8; }
+
+  /* ===== BADGES ===== */
+  .badge { padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .badge-impa { background: #fed7d7; color: #c53030; }
+  .badge-part { background: #feebc8; color: #b7791f; }
+  .badge-paye { background: #c6f6d5; color: #22543d; }
+
+  /* ===== FACTURE PRINT ===== */
+@page {
+  size: A4;
+  margin: 0; /* Supprime l'URL, la date et le numéro de page automatiques du navigateur */
+}
+
+.facture-print {
+  page-break-after: always;
+  padding: 40px 50px;
+  width: 100%;
+  min-height: 297mm;
+  position: relative;
+  box-sizing: border-box;
+  font-size: 13px;
+  background: white;
+}
+
+.facture-print:last-child { page-break-after: auto; }
+
+.facture-print h2 { text-align: center; margin-bottom: 8px; color: #1e88e5; }
+
+.facture-print .titre-facture {
+  text-align: center;
+  font-size: 26px;
+  font-weight: 800;
+  color: #1e88e5;
+  letter-spacing: 1px;
+  margin: 8px 0 18px 0;
+  text-transform: uppercase;
+}
+
+.facture-print .header { display: flex; justify-content: space-between; margin-bottom: 16px; }
+.facture-print table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+.facture-print th, .facture-print td { padding: 8px; border: 1px solid #cbd5e0; }
+.facture-print th { background: #edf2f7; }
+.facture-print .total { font-weight: 700; font-size: 15px; color: #1e88e5; text-align: right; margin-top: 12px; }
+
+.facture-print .civic-footer {
+  position: absolute;
+  bottom: 25px;
+  left: 50px;
+  right: 50px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  font-style: italic;
+  color: #1e88e5;
+  border-top: 2px solid #1e88e5;
+  padding-top: 10px;
+}
+
+#printArea { display: none; }
+
+@media print {
+  body * { visibility: hidden !important; }
+  #printArea, #printArea * { visibility: visible !important; }
+  #printArea {
+    display: block !important;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  .no-print { display: none !important; }
+}
+
+/* ===== ACCUEIL / MODULES ===== */
+.home-welcome {
+  text-align: center;
+  margin: 20px 0 30px 0;
+}
+.home-welcome h2 {
+  font-size: 28px;
+  color: #1e88e5;
+  margin-bottom: 8px;
+}
+.home-welcome p {
+  color: #718096;
+  font-size: 14px;
+}
+
+.modules-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 20px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.module-card {
+  background: white;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 2px solid transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 170px;
+  position: relative;
+}
+.module-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 25px rgba(30, 136, 229, 0.2);
+  border-color: #1e88e5;
+}
+.module-card:active {
+  transform: translateY(-2px);
+}
+.module-card .module-icon {
+  font-size: 42px;
+  line-height: 1;
+  margin-bottom: 6px;
+}
+.module-card .module-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #1a202c;
+}
+.module-card .module-desc {
+  font-size: 13px;
+  color: #718096;
+  line-height: 1.5;
+  flex: 1;
+}
+.module-card .module-arrow {
+  margin-top: auto;
+  align-self: flex-end;
+  color: #1e88e5;
+  font-size: 20px;
+  font-weight: bold;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.module-card:hover .module-arrow {
+  opacity: 1;
+}
+
+/* ===== BOUTON RETOUR ===== */
+ .btn-back {
+  background: white;
+  color: #1e88e5;
+  border: 1px solid #cbd5e0;
+  padding: 9px 18px;
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s;
+  border-radius: 8px;
+}
+.btn-back:hover {
+  background: #ebf8ff;
+  border-color: #1e88e5;
+  transform: translateX(-2px);
+}
+
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="loginView">
+  <div class="login-card">
+    <h1>💧 GESTEAU</h1>
+    <p>Gestion de l'eau · Forages & Robinets</p>
+    <label>Identifiant</label>
+    <input id="loginUser" autocomplete="username">
+    <label>Mot de passe</label>
+    <input id="loginPwd" type="password" autocomplete="current-password">
+    <button class="btn-primary" onclick="doLogin()">Se connecter</button>
+  </div>
+      <div style="text-align:center; margin-top:14px; font-size:12px; color:#718096;">
+      Vous êtes propriétaire d'un robinet ?
+      <a href="#" onclick="openRegisterModal(); return false;" style="color:#1e88e5; font-weight:600; text-decoration:none;">
+        Créer un compte propriétaire
+      </a>
+    </div>
+</div>
+
+<!-- ============ MAIN APP ============ -->
+<div id="mainView" class="hidden">
+  <header class="app-header">
+    <h1>💧 GESTEAU</h1>
+    <div class="user">
+      <span id="userName"></span>
+      <span class="role-badge" id="userRole"></span>
+      <button class="btn-secondary btn-sm" onclick="openChangePassword()">🔑</button>
+      <button class="btn-secondary btn-sm" onclick="doLogout()">Déconnexion</button>
+    </div>
+  </header>
+
+
+  <main class="app-main">
+    <!-- ============ ACCUEIL (MODULES) ============ -->
+<section id="homeView" class="view-panel">
+  <div class="home-welcome">
+    <h2>💧 Bienvenue dans GESTEAU</h2>
+    <p>Choisissez un module pour commencer</p>
+  </div>
+  <div class="modules-grid">
+  <div class="module-card admin-only" onclick="showView('dashboard')">
+  <div class="module-icon">📊</div>
+  <div class="module-title">Tableau de bord</div>
+  <div class="module-desc">Vue d'ensemble : membres, factures, impayés et statistiques clés.</div>
+  <div class="module-arrow">→</div>
+  </div>
+    <div class="module-card admin-only" onclick="showView('parametrage')">
+      <div class="module-icon">⚙️</div>
+      <div class="module-title">Paramétrage</div>
+      <div class="module-desc">Forages, tarifs du m³ et délai de paiement.</div>
+      <div class="module-arrow">→</div>
+    </div>
+    <div class="module-card admin-only" onclick="showView('membres')">
+      <div class="module-icon">👥</div>
+      <div class="module-title">Membres</div>
+      <div class="module-desc">Gestion des membres et de leurs compteurs.</div>
+      <div class="module-arrow">→</div>
+    </div>
+    <div class="module-card" onclick="showView('collectes')">
+      <div class="module-icon">📝</div>
+      <div class="module-title">Collectes</div>
+      <div class="module-desc">Saisir les relevés et générer les factures.</div>
+      <div class="module-arrow">→</div>
+    </div>
+    <div class="module-card" onclick="showView('factures')">
+      <div class="module-icon">🧾</div>
+      <div class="module-title">Factures</div>
+      <div class="module-desc">Consulter et imprimer les factures.</div>
+      <div class="module-arrow">→</div>
+    </div>
+    <div class="module-card admin-only" onclick="showView('paiements')">
+      <div class="module-icon">💰</div>
+      <div class="module-title">Paiements</div>
+      <div class="module-desc">Encaisser les paiements et suivre l'historique.</div>
+      <div class="module-arrow">→</div>
+    </div>
+    <div class="module-card admin-only" onclick="showView('utilisateurs')">
+      <div class="module-icon">👤</div>
+      <div class="module-title">Utilisateurs</div>
+      <div class="module-desc">Gérer les comptes administrateurs et agents.</div>
+      <div class="module-arrow">→</div>
+    </div>
+  </div>
+</section>
+
+    <!-- ============ ESPACE PROPRIÉTAIRE ============ -->
+    <section id="ownerView" class="view-panel hidden">
+      <div class="card">
+        <h2>💧 Mon Compteur</h2>
+        <div id="ownerContent">
+          <p style="color:#718096; padding:10px;">Chargement...</p>
+        </div>
+      </div>
+    </section>
+
+<!-- ============ DASHBOARD ============ -->
+<section id="dashboardView" class="view-panel hidden">
+  <button class="btn-back" onclick="showHome()">← Retour à l'accueil</button>
+  <div class="grid-3" id="dashboardStats"></div>
+</section>
+
+             <!-- PARAMÉTRAGE -->
+    <section id="parametrageView" class="view-panel hidden">
+      <button class="btn-back" onclick="showHome()">← Retour à l'accueil</button>
+
+      <div class="card">
+        <h2>Délai de paiement</h2>
+        <div style="display:flex; gap:10px; align-items:end;">
+          <div style="flex:1;">
+            <label>Délai de paiement (jours)</label>
+            <input id="delaiPaiement" type="number" min="0">
+          </div>
+          <button class="btn-primary" onclick="saveDelaiPaiement()">Enregistrer</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Forages / Villages <button class="btn-primary btn-sm" onclick="openForageModal()">+ Ajouter</button></h2>
+        <div id="foragesList"></div>
+      </div>
+
+      <div class="card">
+        <h2>Tarifs (prix du m³)</h2>
+        <div class="form-row">
+          <div><label>Forage</label><select id="tarifForage"></select></div>
+          <div><label>Année</label><input id="tarifAnnee" type="number"></div>
+        </div>
+        <div class="form-row">
+          <div><label>Prix du m³ (FCFA)</label><input id="tarifPrix" type="number" step="0.01"></div>
+          <div style="display:flex; align-items:end;">
+            <button class="btn-primary" onclick="saveTarif()" style="width:100%;">Enregistrer le tarif</button>
+          </div>
+        </div>
+        <div style="margin-top:16px;" id="tarifsList"></div>
+      </div>
+    </section>
+
+     <!-- MEMBRES -->
+    <section id="membresView" class="view-panel hidden">
+      <button class="btn-back" onclick="showHome()">← Retour à l'accueil</button>
+      <div class="card">
+        <h2>Membres <button class="btn-primary btn-sm" onclick="openMembreModal()">+ Ajouter un membre</button></h2>
+        <input id="membreSearch" placeholder="🔍 Rechercher par nom, prénom, CNI, téléphone…" oninput="renderMembres()">
+        <div id="membresList" style="margin-top:12px;"></div>
+      </div>
+    </section>
+
+    <!-- COLLECTES -->
+    <section id="collectesView" class="view-panel hidden">
+      <button class="btn-back" onclick="showHome()">← Retour à l'accueil</button>
+      <div class="card">
+        <h2>📝 Nouveau relevé</h2>
+
+        <!-- ÉTAPE 1 : Liste et recherche des membres -->
+        <div id="collecteSelectMembreBlock">
+          <label style="font-size:14px; color:#1e88e5;">1. Sélectionner le membre</label>
+          <input id="collecteSearch" placeholder="🔍 Rechercher un membre par nom, prénom, CNI ou téléphone..." oninput="renderCollecteMembres()" autocomplete="off" style="margin-bottom: 10px;">
+
+          <div id="collecteMembresList" style="max-height: 350px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 6px; background: white;"></div>
+        </div>
+
+        <!-- ÉTAPE 2 : Formulaire de relevé (caché par défaut) -->
+        <div id="collecteForm" class="hidden" style="margin-top: 15px; background: #f7fafc; padding: 20px; border-radius: 8px; border: 1px solid #e2e8f0;">
+
+          <div style="margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid #cbd5e0; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <strong>Membre :</strong> <span id="collecteInfoMembre" style="color:#1e88e5; font-weight:bold; font-size:16px;"></span>
+            </div>
+            <button class="btn-secondary btn-sm" onclick="annulerCollecte()">✖ Annuler</button>
+          </div>
+
+          <label style="font-size:14px; color:#1e88e5;">2. Période concernée</label>
+          <div class="form-row">
+            <select id="collecteMois" onchange="updateCollecteContext()"></select>
+            <input id="collecteAnnee" type="number" onchange="updateCollecteContext()">
+          </div>
+
+          <div style="margin-top: 20px;">
+            <div class="form-row">
+              <div>
+                <label>Ancien index (généré automatiquement)</label>
+                <input id="collecteAncienIndex" type="text" readonly style="background:#e2e8f0; font-weight:bold; color:#4a5568;" value="--">
+              </div>
+              <div>
+                <label>Nouvel index relevé (m³)</label>
+                <input id="collecteIndex" type="number" step="0.001" oninput="updateCollecteCalc()" placeholder="Saisir l'index...">
+              </div>
+            </div>
+          </div>
+
+          <div id="collecteContext" style="margin-top: 15px; font-size: 14px;"></div>
+
+          <label style="margin-top:15px;">Notes (optionnel)</label>
+          <input id="collecteNotes">
+
+          <button class="btn-primary" style="margin-top:20px; width:100%; padding:12px; font-size:16px;" onclick="saveCollecte()">
+            💾 Enregistrer & générer la facture
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Historique des derniers relevés</h2>
+        <div id="relevesList"></div>
+      </div>
+    </section>
+
+    <!-- FACTURES -->
+    <section id="facturesView" class="view-panel hidden">
+      <button class="btn-back" onclick="showHome()">← Retour à l'accueil</button>
+      <div class="card">
+        <h2>
+          Factures
+          <button id="printBtn" class="btn-primary btn-sm admin-only" onclick="openPrintModal()">🖨️ Imprimer</button>
+        </h2>
+        <input id="factureSearch" placeholder="🔍 Rechercher par numéro, membre…" oninput="renderFactures()">
+        <div id="facturesList" style="margin-top:12px;"></div>
+      </div>
+    </section>
+
+    <!-- PAIEMENTS -->
+    <section id="paiementsView" class="view-panel hidden">
+      <button class="btn-back" onclick="showHome()">← Retour à l'accueil</button>
+      <div class="card">
+        <h2>💰 Factures en attente de paiement</h2>
+        <input id="paiementSearch" placeholder="🔍 Rechercher un membre, une facture, une référence…" oninput="renderPaiements()">
+        <div id="paiementsList" style="margin-top:12px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>📜 Historique des paiements</h2>
+        <div id="paiementsHistoryList"></div>
+      </div>
+    </section>
+
+    <!-- UTILISATEURS -->
+    <section id="utilisateursView" class="view-panel hidden">
+      <button class="btn-back" onclick="showHome()">← Retour à l'accueil</button>
+      <div class="card">
+        <h2>Utilisateurs <button class="btn-primary btn-sm" onclick="openUserModal()">+ Ajouter</button></h2>
+        <div id="utilisateursList"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ MODAL GÉNÉRIQUE ============ -->
+<div id="modal" class="modal hidden">
+  <div class="modal-content" id="modalContent"></div>
+</div>
+
+<!-- ============ ZONE IMPRESSION ============ -->
+<div id="printArea"></div>
+
+<!-- ============ TOAST ============ -->
+<div id="toast"></div>   
+
+<script>
+/* ============================================================
+   GESTEAU - Frontend
+   ============================================================ */
+const MOIS_FR = ['', 'Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+const state = {
+  token: localStorage.getItem('gesteau_token') || null,
+  user: null,
+  forages: [], tarifs: [], membres: [], robinets: [], users: [], factures: [], releves: [], paiements: [],
+  collecteMembre: null
+};
+
+
+
+/* --------- API --------- */
+function api(action, payload) {
+  return new Promise((resolve, reject) => {
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res === null || res === undefined) {
+          return reject(new Error("Le serveur a renvoyé une réponse vide."));
+        }
+        if (res && res.error) {
+          return reject(new Error(res.error));
+        }
+        resolve(res);
+      })
+      .withFailureHandler(err => reject(new Error(err.message || "Erreur inconnue du serveur")))
+      .apiCall(state.token, action, payload || {});
+  });
+}
+
+/* --------- TOAST --------- */
+function toast(msg, type) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = type || '';
+  el.classList.add('show');
+  clearTimeout(window._toastT);
+  window._toastT = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+/* --------- FORMAT --------- */
+function fmtMoney(n) { return Number(n || 0).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' FCFA'; }
+function fmtNum(n) { return Number(n || 0).toLocaleString('fr-FR', { maximumFractionDigits: 3 }); }
+function fmtDate(d) {
+  if (!d) return '';
+  const date = new Date(d);
+  if (isNaN(date)) return '';
+  return date.toLocaleDateString('fr-FR');
+}
+function fmtMois(m, a) { return MOIS_FR[m] + ' ' + a; }
+
+
+/* ============================================================
+   AUTH — Connexion, session, entrée dans l'application
+   ============================================================ */
+async function doLogin() {
+  const login = document.getElementById('loginUser').value.trim();
+  const password = document.getElementById('loginPwd').value;
+  if (!login || !password) return toast('Identifiant et mot de passe requis', 'error');
+  try {
+    const res = await api('login', { login, password });
+    state.token = res.token;
+    state.user = res.user;
+    localStorage.setItem('gesteau_token', res.token);
+    await enterApp();
+  } catch (e) { toast(e.message || 'Erreur de connexion', 'error'); }
+}
+
+async function doLogout() {
+  try { await api('logout'); } catch (e) {}
+  localStorage.removeItem('gesteau_token');
+  state.token = null;
+  state.user = null;
+  document.getElementById('mainView').classList.add('hidden');
+  document.getElementById('loginView').classList.remove('hidden');
+}
+
+async function tryRestoreSession() {
+  if (!state.token) return false;
+  try {
+    const res = await api('getSession');
+    state.user = res.user;
+    await enterApp();
+    return true;
+  } catch (e) {
+    localStorage.removeItem('gesteau_token');
+    state.token = null;
+    return false;
+  }
+}
+
+async function enterApp() {
+  document.getElementById('loginView').classList.add('hidden');
+  document.getElementById('mainView').classList.remove('hidden');
+
+  document.getElementById('userName').textContent =
+    (state.user.prenom || '') + ' ' + (state.user.nom || '');
+  const roleLabel = {
+    ADMIN_PRINCIPAL: 'Admin Principal',
+    ADMIN_SECONDAIRE: 'Admin Secondaire',
+    AGENT: 'Agent',
+    PROPRIETAIRE: 'Propriétaire'
+  }[state.user.role] || state.user.role;
+  document.getElementById('userRole').textContent = roleLabel;
+
+  // 🔒 Cas PROPRIÉTAIRE : affichage direct de son espace
+  if (state.user.role === 'PROPRIETAIRE') {
+    document.querySelectorAll('.view-panel').forEach(v => v.classList.add('hidden'));
+    document.getElementById('ownerView').classList.remove('hidden');
+    await loadOwnerData();
+    renderOwnerDashboard();
+    return;
+  }
+
+  // Admin ou Agent
+  document.querySelectorAll('.admin-only').forEach(el => {
+    if (state.user.role === 'AGENT') el.classList.add('hidden');
+    else el.classList.remove('hidden');
+  });
+  const printBtn = document.getElementById('printBtn');
+  if (printBtn) printBtn.classList.toggle('hidden', state.user.role === 'AGENT');
+
+  await loadAll();
+  showHome();
+}
+
+
+/* ============================================================
+   CHARGEMENT GLOBAL DES DONNÉES (VERSION ROBUSTE)
+   ============================================================ */
+/* ============================================================
+   CHARGEMENT GLOBAL DES DONNÉES (version nettoyée)
+   ============================================================ */
+async function loadAll() {
+  const safeArray = v => (Array.isArray(v) ? v : []);
+  const defaults  = { annee_active: new Date().getFullYear(), delai_paiement: 30 };
+
+  // Correspondance action serveur → clé de state
+  const collections = [
+    ['listForages',   'forages'],
+    ['listTarifs',    'tarifs'],
+    ['listMembres',   'membres'],
+    ['listRobinets',  'robinets'],
+    ['listFactures',  'factures'],
+    ['listReleves',   'releves'],
+    ['listPaiements', 'paiements']
+  ];
+
+  const isAdmin = state.user && state.user.role !== 'AGENT';
+
+  try {
+    // 1) Chargement en parallèle : collections + config + users (si admin)
+    const results = await Promise.all([
+      ...collections.map(([action]) => api(action).catch(() => [])),
+      api('getConfig').catch(() => defaults),
+      isAdmin ? api('listUsers').catch(() => []) : Promise.resolve([])
+    ]);
+
+    // 2) Alimentation de state pour chaque collection
+    collections.forEach(([, key], i) => {
+      state[key] = safeArray(results[i]);
+    });
+
+    // 3) Configuration
+    const cfg = results[collections.length] || defaults;
+    const delaiVal = cfg.delai_paiement;
+    state.config = {
+      annee_active: Number(cfg.annee_active) || defaults.annee_active,
+      delai_paiement: (delaiVal !== null && delaiVal !== undefined && !isNaN(Number(delaiVal)))
+        ? Number(delaiVal)
+        : defaults.delai_paiement
+    };
+
+    // 4) Utilisateurs (vide si agent)
+    state.users = safeArray(results[collections.length + 1]);
+
+  } catch (e) {
+    console.error('loadAll :', e);
+    // Filet de sécurité : jamais d'état corrompu
+    collections.forEach(([, key]) => { state[key] = safeArray(state[key]); });
+    state.users  = safeArray(state.users);
+    state.config = state.config || { ...defaults };
+  }
+}
+
+/* ============================================================
+   NAVIGATION — Accueil, modules, et rendu sécurisé
+   ============================================================ */
+
+/* ============================================================
+   NAVIGATION — Accueil, modules, et contrôle d'accès
+   ============================================================ */
+const ADMIN_ONLY_VIEWS = ['dashboard', 'parametrage', 'membres', 'paiements', 'utilisateurs'];
+
+function showHome() {
+  try {
+    document.querySelectorAll('.view-panel').forEach(v => v.classList.add('hidden'));
+    const home = document.getElementById('homeView');
+    if (home) home.classList.remove('hidden');
+    else console.error('Section #homeView introuvable.');
+  } catch (e) { console.error('showHome :', e); }
+}
+
+function showView(name) {
+if (state.user && state.user.role === 'PROPRIETAIRE' && name !== 'owner') {
+  toast('Accès refusé', 'error');
+  return;
+}
+  try {
+    // 🔒 Contrôle d'accès : bloque les modules réservés aux admins
+    if (state.user && state.user.role === 'AGENT' && ADMIN_ONLY_VIEWS.includes(name)) {
+      toast('Accès réservé aux administrateurs', 'error');
+      console.warn('Accès refusé à : ' + name + ' (rôle AGENT)');
+      return;
+    }
+
+    document.querySelectorAll('.view-panel').forEach(v => v.classList.add('hidden'));
+
+    const targetId = name + 'View';
+    const v = document.getElementById(targetId);
+    if (!v) {
+      const home = document.getElementById('homeView');
+      if (home) home.classList.remove('hidden');
+      console.error('Section HTML manquante :', targetId);
+      return;
+    }
+
+    v.classList.remove('hidden');
+
+    const safeCall = (fnName) => {
+      if (typeof window[fnName] === 'function') {
+        try { window[fnName](); }
+        catch (e) { console.error(fnName + ' :', e); }
+      } else {
+        console.error('Fonction manquante : ' + fnName);
+      }
+    };
+
+    if (name === 'dashboard')    safeCall('renderDashboard');
+    if (name === 'parametrage')  safeCall('renderParametrage');
+    if (name === 'membres')      safeCall('renderMembres');
+    if (name === 'collectes')  { safeCall('renderCollecteMembres'); safeCall('renderReleves'); }
+    if (name === 'factures')     safeCall('renderFactures');
+    if (name === 'paiements')    safeCall('renderPaiements');
+    if (name === 'utilisateurs') safeCall('renderUtilisateurs');
+
+  } catch (e) { console.error('showView :', e); }
+}
+
+/* ============================================================
+   DASHBOARD
+   ============================================================ */
+function renderDashboard() {
+  const totalFactures = state.factures.length;
+  const impayees = state.factures.filter(f => f.statut !== 'PAYEE');
+  const totalImpaye = impayees.reduce((s, f) => s + Number(f.montant_restant), 0);
+  const totalEncaisse = state.paiements.reduce((s, p) => s + Number(p.montant), 0);
+  document.getElementById('dashboardStats').innerHTML = `
+    <div class="stat"><div class="label">Membres</div><div class="value">${state.membres.length}</div></div>
+    <div class="stat"><div class="label">Robinets</div><div class="value">${state.robinets.length}</div></div>
+    <div class="stat"><div class="label">Factures</div><div class="value">${totalFactures}</div></div>
+    <div class="stat"><div class="label">Factures impayées</div><div class="value" style="color:#c53030;">${impayees.length}</div></div>
+    <div class="stat"><div class="label">Montant impayé total</div><div class="value" style="color:#c53030;">${fmtMoney(totalImpaye)}</div></div>
+    <div class="stat"><div class="label">Total encaissé</div><div class="value" style="color:#2f855a;">${fmtMoney(totalEncaisse)}</div></div>
+  `;
+}
+
+/* ============================================================
+   PARAMÉTRAGE
+   ============================================================ */
+async function renderParametrage() {
+  try {
+    const [foragesRes, tarifsRes, cfgRes] = await Promise.all([
+      api('listForages').catch(() => []),
+      api('listTarifs').catch(() => []),
+      api('getConfig').catch(() => ({ annee_active: new Date().getFullYear(), delai_paiement: 30 }))
+    ]);
+
+    const forages = Array.isArray(foragesRes) ? foragesRes : [];
+    const tarifs = Array.isArray(tarifsRes) ? tarifsRes : [];
+    const cfg = cfgRes || {};
+
+    state.forages = forages;
+    state.tarifs = tarifs;
+    state.config = {
+      annee_active: cfg.annee_active || new Date().getFullYear(),
+      delai_paiement: cfg.delai_paiement != null ? Number(cfg.delai_paiement) : 30
+    };
+
+    const anneeEl = document.getElementById('anneeActive');
+    if (anneeEl) anneeEl.value = state.config.annee_active;
+    const delaiEl = document.getElementById('delaiPaiement');
+    if (delaiEl) delaiEl.value = state.config.delai_paiement;
+    const tarifAnneeEl = document.getElementById('tarifAnnee');
+    if (tarifAnneeEl) tarifAnneeEl.value = state.config.annee_active;
+
+    // Tableau forages
+    const foragesList = document.getElementById('foragesList');
+    if (foragesList) {
+      if (!forages.length) {
+        foragesList.innerHTML = '<p style="color:#c53030; padding:10px;">⚠️ Aucun forage en base. Créez-en un ci-dessus.</p>';
+      } else {
+        foragesList.innerHTML = `
+          <table>
+            <thead><tr><th>ID</th><th>Nom</th><th>Village</th><th>Statut</th><th>Actions</th></tr></thead>
+            <tbody>${forages.map(f => `
+              <tr>
+                <td>${f.id}</td>
+                <td>${f.nom || ''}</td>
+                <td>${f.village || ''}</td>
+                <td>${f.actif === false ? '❌ Inactif' : '✅ Actif'}</td>
+                <td>
+                  <button class="btn-secondary btn-sm" onclick="openForageModal(${f.id})">✏️</button>
+                  ${f.actif !== false ? `<button class="btn-danger btn-sm" onclick="deleteForage(${f.id})">🗑️</button>` : ''}
+                </td>
+              </tr>`).join('')}
+            </tbody>
+          </table>`;
+      }
+    }
+
+    // Select forage tarif
+    const sel = document.getElementById('tarifForage');
+    if (sel) {
+      sel.innerHTML = '<option value="">— Choisir un forage —</option>' +
+        forages.map(f => `<option value="${f.id}">${f.nom || ''}</option>`).join('');
+    }
+
+    // Liste tarifs
+    const tarifsList = document.getElementById('tarifsList');
+    if (tarifsList) {
+      if (!tarifs.length) {
+        tarifsList.innerHTML = '<p style="color:#718096; padding:10px;">Aucun tarif enregistré.</p>';
+      } else {
+        tarifsList.innerHTML = `
+          <table>
+            <thead><tr><th>Forage</th><th>Année</th><th>Prix m³</th><th>Actions</th></tr></thead>
+            <tbody>${tarifs.map(t => {
+              const f = forages.find(x => String(x.id) === String(t.forage_id));
+              return `<tr>
+                <td>${f ? f.nom : '(forage supprimé)'}</td>
+                <td>${t.annee}</td>
+                <td>${fmtMoney(t.prix_m3)}</td>
+                <td><button class="btn-danger btn-sm" onclick="deleteTarif(${t.id})">🗑️</button></td>
+              </tr>`;
+            }).join('')}
+            </tbody>
+          </table>`;
+      }
+    }
+  } catch (e) {
+    console.error('renderParametrage', e);
+    toast('Erreur chargement paramétrage : ' + e.message, 'error');
+  }
+}
+
+async function saveAnneeActive() {
+  const annee = Number(document.getElementById('anneeActive').value);
+  try { await api('setAnneeActive', { annee }); toast('Année active enregistrée', 'success'); }
+  catch (e) { toast(e.message, 'error'); }
+}
+
+function openForageModal(forageId) {
+  let f = {};
+  if (forageId) f = (state.forages || []).find(x => String(x.id) === String(forageId)) || {};
+  
+  showModal(`
+    <h3>${f.id ? 'Modifier' : 'Ajouter'} un forage</h3>
+    <label>Nom</label>
+    <input id="mForageNom" value="${f.nom || ''}" placeholder="Ex: FORAGE DE KEUR MASSAR">
+    <label>Village</label>
+    <input id="mForageVillage" value="${f.village || ''}">
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal()">Annuler</button>
+      <button class="btn-primary" onclick="submitForage(${f.id || 0})">Enregistrer</button>
+    </div>
+  `);
+}
+
+/* ============================================================
+   UTILISATEURS — Modal d'ajout / modification
+   ============================================================ */
+function openUserModal(userId) {
+  let u = {};
+  if (userId) {
+    u = (state.users || []).find(x => String(x.id) === String(userId)) || {};
+  }
+
+  // Rôles selon le rôle de l'utilisateur connecté
+  let rolesHtml = '';
+  if (state.user.role === 'ADMIN_PRINCIPAL') {
+    rolesHtml = `
+      <option value="ADMIN_SECONDAIRE" ${u.role === 'ADMIN_SECONDAIRE' ? 'selected' : ''}>Admin Secondaire</option>
+      <option value="AGENT" ${u.role === 'AGENT' ? 'selected' : ''}>Agent</option>
+    `;
+  } else {
+    rolesHtml = `<option value="AGENT" ${u.role === 'AGENT' ? 'selected' : ''}>Agent</option>`;
+  }
+
+  showModal(`
+    <h3>${u.id ? 'Modifier' : 'Ajouter'} un utilisateur</h3>
+
+    <div class="form-row">
+      <div><label>Prénom</label><input id="uPrenom" value="${u.prenom || ''}"></div>
+      <div><label>Nom</label><input id="uNom" value="${u.nom || ''}"></div>
+    </div>
+
+    <label>Login</label>
+    <input id="uLogin" value="${u.login || ''}" ${u.id ? 'disabled' : ''} placeholder="Ex: agent1">
+
+    <label>Téléphone</label>
+    <input id="uTel" value="${u.telephone || ''}">
+
+    <label>Rôle</label>
+    <select id="uRole" ${u.id ? 'disabled' : ''}>${rolesHtml}</select>
+
+    <label>${u.id ? 'Nouveau mot de passe (laisser vide pour ne pas changer)' : 'Mot de passe'}</label>
+    <div class="password-wrapper">
+      <input id="uPwd" type="password" placeholder="${u.id ? '(inchangé)' : 'Minimum 6 caractères'}">
+      <button type="button" class="password-toggle" onclick="togglePassword('uPwd', this)" title="Afficher">👁️</button>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal()">Annuler</button>
+      <button class="btn-primary" onclick="submitUser(${u.id || 0})">Enregistrer</button>
+    </div>
+  `);
+}
+async function submitForage(id) {
+  const nom = document.getElementById('mForageNom').value.trim();
+  const village = document.getElementById('mForageVillage').value.trim();
+  if (!nom) return toast('Nom requis', 'error');
+  try {
+    await api('saveForage', { id: id || null, nom, village });
+    closeModal(); toast('Forage enregistré', 'success');
+    state.forages = await api('listForages');
+    renderParametrage();
+  } catch (e) { toast(e.message, 'error'); }
+}
+async function deleteForage(id) {
+  if (!confirm('Désactiver ce forage ?')) return;
+  try { await api('deleteForage', { id }); state.forages = await api('listForages'); renderParametrage(); toast('Forage désactivé', 'success'); }
+  catch (e) { toast(e.message, 'error'); }
+}
+async function saveTarif() {
+  const forage_id = Number(document.getElementById('tarifForage').value);
+  const anneeEl = document.getElementById('tarifAnnee');
+  const annee = anneeEl && anneeEl.value ? Number(anneeEl.value) : new Date().getFullYear();
+  const prix_m3 = Number(document.getElementById('tarifPrix').value);
+  if (!forage_id || isNaN(prix_m3)) return toast('Forage et prix requis', 'error');
+  try {
+    await api('saveTarif', { forage_id, annee, prix_m3 });
+    state.tarifs = await api('listTarifs');
+    renderParametrage(); toast('Tarif enregistré', 'success');
+    document.getElementById('tarifPrix').value = '';
+  } catch (e) { toast(e.message, 'error'); }
+}
+async function deleteTarif(id) {
+  if (!confirm('Supprimer ce tarif ?')) return;
+  try { await api('deleteTarif', { id }); state.tarifs = await api('listTarifs'); renderParametrage(); }
+  catch (e) { toast(e.message, 'error'); }
+}
+async function saveDelaiPaiement() {
+  const delai = Number(document.getElementById('delaiPaiement').value);
+  try { await api('setDelaiPaiement', { delai }); toast('Délai enregistré', 'success'); }
+  catch (e) { toast(e.message, 'error'); }
+}
+
+/* ============================================================
+   MEMBRES
+   ============================================================ */
+function getField(obj, ...keys) {
+  if (!obj) return '';
+  for (const k of keys) {
+    if (obj[k] !== undefined && obj[k] !== null) return String(obj[k]);
+    const lk = k.toLowerCase();
+    for (const p in obj) {
+      if (p.toLowerCase() === lk || (p.toLowerCase() === 'prénom' && lk === 'prenom')) {
+        if (obj[p] !== undefined && obj[p] !== null) return String(obj[p]);
+      }
+    }
+  }
+  return '';
+}
+
+function renderMembres() {
+  const searchInput = document.getElementById('membreSearch');
+  const listeEl = document.getElementById('membresList');
+  if (!searchInput || !listeEl) return;
+  const q = (searchInput.value || '').toLowerCase();
+  const membresSafe = Array.isArray(state.membres) ? state.membres : [];
+  const robinetsSafe = Array.isArray(state.robinets) ? state.robinets : [];
+  const list = membresSafe.filter(m => {
+    if (!q) return true;
+    return `${getField(m,'prenom')} ${getField(m,'nom')} ${getField(m,'cni')} ${getField(m,'telephone')}`.toLowerCase().includes(q);
+  });
+  listeEl.innerHTML = list.length ? `
+    <table>
+      <thead><tr><th>Prénom</th><th>Nom</th><th>CNI</th><th>Téléphone</th><th>Compteur / Index</th><th>Actions</th></tr></thead>
+      <tbody>${list.map(m => {
+        const mId = getField(m,'id');
+        const r = robinetsSafe.find(x => String(getField(x,'membre_id')) === String(mId));
+        let info = '<span style="color:#a0aec0;font-style:italic;">Non configuré</span>';
+        if (r) {
+          info = `<strong>Index : ${getField(r,'index_initial') || 0} m³</strong>`;
+          const cpt = getField(r,'compteur_numero');
+          if (cpt) info += `<br><small style="color:#718096;">N° ${cpt}</small>`;
+        }
+        return `<tr>
+          <td>${getField(m,'prenom')}</td><td>${getField(m,'nom')}</td>
+          <td>${getField(m,'cni')}</td><td>${getField(m,'telephone')}</td>
+          <td>${info}</td>
+          <td>
+            <button class="btn-secondary btn-sm" onclick="openMembreModal(${mId})">✏️</button>
+            <button class="btn-danger btn-sm" onclick="deleteMembre(${mId})">🗑️</button>
+          </td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table>` : '<p style="color:#718096; padding:10px;">Aucun membre enregistré.</p>';
+}
+
+function openMembreModal(membreId) {
+  const m = (state.membres || []).find(x => String(getField(x,'id')) === String(membreId)) || {};
+  let cpt = '', idx = 0;
+  if (m.id || getField(m,'id')) {
+    const r = (state.robinets || []).find(x => String(getField(x,'membre_id')) === String(getField(m,'id')));
+    if (r) { cpt = getField(r,'compteur_numero'); idx = getField(r,'index_initial') || 0; }
+  }
+  showModal(`
+    <h3>${getField(m,'id') ? 'Modifier' : 'Ajouter'} un membre</h3>
+    <div class="form-row">
+      <div><label>Prénom</label><input id="mPrenom" value="${getField(m,'prenom')}"></div>
+      <div><label>Nom</label><input id="mNom" value="${getField(m,'nom')}"></div>
+    </div>
+    <label>CNI</label><input id="mCni" value="${getField(m,'cni')}">
+    <label>Téléphone</label><input id="mTel" value="${getField(m,'telephone')}">
+    <label style="margin-top:15px;color:#1e88e5;">Numéro de compteur (optionnel)</label>
+    <input id="mCompteur" value="${cpt}" placeholder="Ex: CPT-123456">
+    <label style="color:#1e88e5;">Index initial du compteur (m³)</label>
+    <input id="mIndexInitial" type="number" step="0.001" value="${idx}">
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal()">Annuler</button>
+      <button class="btn-primary" onclick="submitMembre(${getField(m,'id') || 0})">Enregistrer</button>
+    </div>
+  `);
+}
+
+async function submitMembre(id) {
+  const elPrenom = document.getElementById('mPrenom');
+  const elNom = document.getElementById('mNom');
+  const elCni = document.getElementById('mCni');
+  if (!elPrenom || !elNom || !elCni) return toast('Formulaire incomplet', 'error');
+  const data = {
+    id: id || null,
+    prenom: elPrenom.value.trim(), nom: elNom.value.trim(), cni: elCni.value.trim(),
+    telephone: document.getElementById('mTel')?.value.trim() || '',
+    compteur_numero: document.getElementById('mCompteur')?.value.trim() || '',
+    index_initial: document.getElementById('mIndexInitial')?.value || 0
+  };
+  if (!data.prenom || !data.nom || !data.cni) return toast('Prénom, nom et CNI requis', 'error');
+  try {
+    await api('saveMembre', data);
+    closeModal(); toast('Membre enregistré', 'success');
+    state.membres = await api('listMembres');
+    state.robinets = await api('listRobinets');
+    renderMembres();
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+async function deleteMembre(id) {
+  if (!confirm('Désactiver ce membre ?')) return;
+  try { await api('deleteMembre', { id }); state.membres = await api('listMembres'); renderMembres(); }
+  catch (e) { toast(e.message, 'error'); }
+}
+
+/* ============================================================
+   COLLECTES
+   ============================================================ */
+function renderCollecteMembres() {
+  const q = (document.getElementById('collecteSearch')?.value || '').toLowerCase().trim();
+  const el = document.getElementById('collecteMembresList');
+  if (!el) return;
+  const membres = Array.isArray(state.membres) ? state.membres : [];
+  const list = membres.filter(m => {
+    if (!q) return true;
+    return `${getField(m,'prenom')} ${getField(m,'nom')} ${getField(m,'cni')} ${getField(m,'telephone')}`.toLowerCase().includes(q);
+  });
+  el.innerHTML = list.length ? `
+    <table style="margin:0;">
+      <thead><tr><th>Prénom</th><th>Nom</th><th>CNI</th><th>Téléphone</th><th></th></tr></thead>
+      <tbody>${list.map(m => {
+        const id = getField(m,'id');
+        return `<tr style="cursor:pointer;" onclick="selectCollecteMembre('${id}')">
+          <td>${getField(m,'prenom')}</td><td>${getField(m,'nom')}</td>
+          <td>${getField(m,'cni') || '—'}</td><td>${getField(m,'telephone') || '—'}</td>
+          <td style="text-align:right;"><button class="btn-primary btn-sm">Sélectionner →</button></td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table>` : '<div style="padding:15px;text-align:center;color:#718096;">Aucun membre trouvé.</div>';
+}
+
+function selectCollecteMembre(membreId) {
+  const m = (state.membres || []).find(x => String(getField(x,'id')) === String(membreId));
+  if (!m) return toast('Membre introuvable', 'error');
+  document.getElementById('collecteSelectMembreBlock').classList.add('hidden');
+  document.getElementById('collecteForm').classList.remove('hidden');
+  document.getElementById('collecteInfoMembre').textContent = `${getField(m,'prenom')} ${getField(m,'nom')}`;
+  window._collecteMembreId = getField(m,'id');
+  window._collecteCtx = null;
+  document.getElementById('collecteAncienIndex').value = '--';
+  document.getElementById('collecteIndex').value = '';
+  document.getElementById('collecteContext').innerHTML = '';
+  const ms = document.getElementById('collecteMois');
+  ms.innerHTML = MOIS_FR.slice(1).map((x,i)=>`<option value="${i+1}">${x}</option>`).join('');
+  ms.value = new Date().getMonth() + 1;
+  document.getElementById('collecteAnnee').value = new Date().getFullYear();
+  updateCollecteContext();
+}
+function annulerCollecte() {
+  document.getElementById('collecteForm').classList.add('hidden');
+  document.getElementById('collecteSelectMembreBlock').classList.remove('hidden');
+  window._collecteMembreId = null; window._collecteCtx = null;
+}
+async function updateCollecteContext() {
+  const membreId = window._collecteMembreId;
+  const mois = Number(document.getElementById('collecteMois').value);
+  const annee = Number(document.getElementById('collecteAnnee').value);
+  const div = document.getElementById('collecteContext');
+  const inputAncien = document.getElementById('collecteAncienIndex');
+  const inputIndex = document.getElementById('collecteIndex');
+  if (!membreId || !mois || !annee) return;
+  try {
+    const ctx = await api('getReleveContext', { membreId, annee, mois });
+    if (ctx.error) { div.innerHTML = `<span style="color:#c53030;">⚠️ ${ctx.error}</span>`; inputIndex.disabled = true; return; }
+    inputAncien.value = ctx.indexAncien;
+    if (ctx.dejaSaisi) { div.innerHTML = '<span style="color:#c53030;">⚠️ Relevé déjà saisi.</span>'; inputIndex.disabled = true; return; }
+    if (!ctx.prixM3) { div.innerHTML = `<span style="color:#c53030;">⚠️ Aucun tarif en ${annee}.</span>`; inputIndex.disabled = true; return; }
+    inputIndex.disabled = false;
+    window._collecteCtx = ctx;
+    div.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#ebf8ff;padding:10px;border-radius:6px;">
+      <div><strong>Dernier relevé :</strong> ${ctx.dernierReleve ? fmtMois(ctx.dernierReleve.mois, ctx.dernierReleve.annee) : 'Aucun'}</div>
+      <div><strong>Nombre de mois :</strong> ${ctx.nombreMois}</div>
+      <div><strong>Prix m³ :</strong> ${fmtMoney(ctx.prixM3)}</div>
+    </div><div id="collecteCalc" style="margin-top:10px;font-weight:bold;color:#2f855a;"></div>`;
+    updateCollecteCalc();
+  } catch (e) { div.innerHTML = `<span style="color:#c53030;">Erreur : ${e.message}</span>`; }
+}
+function updateCollecteCalc() {
+  const ctx = window._collecteCtx;
+  const el = document.getElementById('collecteCalc');
+  if (!ctx || !el) return;
+  const raw = document.getElementById('collecteIndex').value;
+  if (raw === '') { el.innerHTML = ''; return; }
+  const idx = Number(raw);
+  const conso = idx - Number(ctx.indexAncien);
+  if (conso < 0) { el.innerHTML = '<span style="color:#c53030;">⚠️ Index inférieur</span>'; return; }
+  el.innerHTML = `Conso : ${fmtNum(conso)} m³<br>Montant : <span style="color:#1e88e5;">${fmtMoney(Math.round(conso * ctx.prixM3))}</span>`;
+}
+async function saveCollecte() {
+  const ctx = window._collecteCtx, membreId = window._collecteMembreId;
+  if (!membreId || !ctx) return toast('Contexte manquant', 'error');
+  const annee = Number(document.getElementById('collecteAnnee').value);
+  const mois = Number(document.getElementById('collecteMois').value);
+  const raw = document.getElementById('collecteIndex').value;
+  const indexNouveau = Number(raw);
+  if (raw === '' || isNaN(indexNouveau)) return toast('Index requis', 'error');
+  try {
+    const res = await api('saveReleve', { membreId, annee, mois, indexNouveau, notes: document.getElementById('collecteNotes').value });
+    toast('Facture ' + res.numero + ' générée', 'success');
+    annulerCollecte();
+    await loadAll();
+    if (typeof renderReleves === 'function') renderReleves();
+  } catch (e) { toast(e.message, 'error'); }
+}
+function renderReleves() {
+  const el = document.getElementById('relevesList');
+  if (!el) return;
+  const releves = Array.isArray(state.releves) ? state.releves : [];
+  const robinets = Array.isArray(state.robinets) ? state.robinets : [];
+  const membres = Array.isArray(state.membres) ? state.membres : [];
+  if (!releves.length) { el.innerHTML = '<p style="color:#718096;padding:10px;">Aucun relevé.</p>'; return; }
+  const list = releves.slice().sort((a,b)=>(Number(getField(b,'annee'))*12+Number(getField(b,'mois')))-(Number(getField(a,'annee'))*12+Number(getField(a,'mois')))).slice(0,100);
+  el.innerHTML = `<table><thead><tr><th>Date</th><th>Robinet</th><th>Membre</th><th>Mois</th><th>Index</th></tr></thead><tbody>${
+    list.map(r => {
+      const rb = robinets.find(x => String(getField(x,'id')) === String(getField(r,'robinet_id')));
+      const mb = rb ? membres.find(x => String(getField(x,'id')) === String(getField(rb,'membre_id'))) : null;
+      return `<tr><td>${fmtDate(getField(r,'date_saisie'))}</td><td>${rb ? getField(rb,'code') : '—'}</td><td>${mb ? getField(mb,'prenom')+' '+getField(mb,'nom') : '—'}</td><td>${fmtMois(Number(getField(r,'mois')), Number(getField(r,'annee')))}</td><td>${fmtNum(getField(r,'index_valeur'))} m³</td></tr>`;
+    }).join('')}</tbody></table>`;
+}
+
+/* ============================================================
+   FACTURES
+   ============================================================ */
+async function renderFactures() {
+  const el = document.getElementById('facturesList');
+  if (!el) return;
+  el.innerHTML = '<p style="color:#718096;padding:10px;">Chargement...</p>';
+  try { const res = await api('listFactures'); state.factures = Array.isArray(res) ? res : []; } catch(e) {}
+  const factures = state.factures || [], membres = state.membres || [];
+  const q = (document.getElementById('factureSearch')?.value || '').toLowerCase().trim();
+  const getMemberName = f => { const m = membres.find(x => String(getField(x,'id')) === String(getField(f,'membre_id'))); return m ? `${getField(m,'nom')} ${getField(m,'prenom')}` : ''; };
+  const isPaid = f => String(getField(f,'statut') || 'IMPAYEE').toUpperCase() === 'PAYEE';
+  const list = factures.filter(f => {
+    if (!q) return true;
+    const m = membres.find(x => String(getField(x,'id')) === String(getField(f,'membre_id')));
+    return `${getField(f,'numero')} ${m ? getField(m,'prenom')+' '+getField(m,'nom')+' '+getField(m,'cni') : ''}`.toLowerCase().includes(q);
+  });
+  list.sort((a,b) => (isPaid(a)?1:0)-(isPaid(b)?1:0) || getMemberName(a).toLowerCase().localeCompare(getMemberName(b).toLowerCase(),'fr') || Number(b.id||0)-Number(a.id||0));
+  if (!list.length) { el.innerHTML = '<p style="color:#718096;padding:10px;">Aucune facture.</p>'; return; }
+  el.innerHTML = `<table><thead><tr><th>N°</th><th>Membre</th><th>Période</th><th>Conso</th><th>Montant</th><th>Reste</th><th>Statut</th><th></th></tr></thead><tbody>${
+    list.slice(0,200).map(f => {
+      const m = membres.find(x => String(getField(x,'id')) === String(getField(f,'membre_id')));
+      const st = getField(f,'statut') || 'IMPAYEE';
+      const badge = st === 'PAYEE' ? 'badge-paye' : st === 'PARTIELLE' ? 'badge-part' : 'badge-impa';
+      const label = st === 'PAYEE' ? 'Payée' : st === 'PARTIELLE' ? 'Partielle' : 'Impayée';
+      return `<tr><td><strong>${getField(f,'numero')}</strong></td><td>${m ? getField(m,'prenom')+' '+getField(m,'nom') : '—'}</td><td>${fmtDate(f.periode_fin)} (${getField(f,'nombre_mois')||0} mois)</td><td>${fmtNum(f.consommation_m3)} m³</td><td>${fmtMoney(f.montant_facture)}</td><td>${fmtMoney(f.montant_restant)}</td><td><span class="badge ${badge}">${label}</span></td><td><button class="btn-secondary btn-sm" onclick="openFactureDetail(${f.id})">👁️</button></td></tr>`;
+    }).join('')}</tbody></table>`;
+}
+
+async function openFactureDetail(factureId) {
+  try {
+    const d = await api('getFactureDetail', { factureId });
+    const f = d.facture, mb = d.membre, rb = d.robinet, fg = d.forage;
+    showModal(`
+      <h3>Facture ${f.numero}</h3>
+      <div style="background:#f7fafc;padding:12px;border-radius:8px;margin-bottom:12px;">
+        <strong>${mb ? mb.prenom+' '+mb.nom : ''}</strong><br>
+        CNI: ${mb ? mb.cni : ''} · Tél: ${mb ? mb.telephone : ''}<br>
+        Robinet: ${rb ? rb.code : ''} · ${fg ? fg.nom : ''}
+      </div>
+      <table style="margin-bottom:12px;">
+        <tr><th>Période</th><td>${fmtDate(f.periode_debut)} → ${fmtDate(f.periode_fin)} (${f.nombre_mois} mois)</td></tr>
+        <tr><th>Index ancien</th><td>${fmtNum(f.index_ancien)} m³</td></tr>
+        <tr><th>Index nouveau</th><td>${fmtNum(f.index_nouveau)} m³</td></tr>
+        <tr><th>Consommation</th><td><strong>${fmtNum(f.consommation_m3)} m³</strong></td></tr>
+        <tr><th>Prix m³</th><td>${fmtMoney(f.prix_m3)}</td></tr>
+        <tr><th>Montant facture</th><td>${fmtMoney(f.montant_facture)}</td></tr>
+      </table>
+      <div style="text-align:right;font-size:16px;padding-top:12px;border-top:2px solid #1e88e5;">
+        <strong>Montant net : ${fmtMoney(d.montantNet)}</strong>
+      </div>
+      <div class="modal-actions"><button class="btn-secondary" onclick="closeModal()">Fermer</button></div>
+    `);
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+/* ============================================================
+   PAIEMENTS
+   ============================================================ */
+async function renderPaiements() {
+  const elA = document.getElementById('paiementsList');
+  const elH = document.getElementById('paiementsHistoryList');
+  if (elA) elA.innerHTML = '<p style="color:#718096;padding:10px;">Chargement...</p>';
+  if (elH) elH.innerHTML = '<p style="color:#718096;padding:10px;">Chargement...</p>';
+  try {
+    const [fRes, pRes] = await Promise.all([api('listFactures').catch(()=>[]), api('listPaiements').catch(()=>[])]);
+    state.factures = Array.isArray(fRes) ? fRes : [];
+    state.paiements = Array.isArray(pRes) ? pRes : [];
+  } catch(e) {}
+  const factures = state.factures || [], paiements = state.paiements || [], membres = state.membres || [];
+  const q = (document.getElementById('paiementSearch')?.value || '').toLowerCase().trim();
+  const attente = factures.filter(f => String(f.statut||'IMPAYEE').toUpperCase() !== 'PAYEE' && Number(f.montant_restant||0)>0);
+  if (elA) {
+    elA.innerHTML = attente.length ? `<table><thead><tr><th>Facture</th><th>Membre</th><th>Période</th><th>Reste</th><th></th></tr></thead><tbody>${
+      attente.map(f => {
+        const m = membres.find(x => String(x.id)===String(f.membre_id));
+        return `<tr><td>${f.numero}</td><td>${m ? m.prenom+' '+m.nom : '—'}</td><td>${fmtDate(f.periode_fin)}</td><td><strong>${fmtMoney(f.montant_restant)}</strong></td><td><button class="btn-primary btn-sm" onclick="openPaiementModal(${f.id})">💰 Payer</button></td></tr>`;
+      }).join('')}</tbody></table>` : '<p style="color:#718096;padding:10px;">Aucune facture en attente.</p>';
+  }
+  if (elH) {
+    elH.innerHTML = paiements.length ? `<table><thead><tr><th>Date</th><th>Facture</th><th>Montant</th><th>Mode</th></tr></thead><tbody>${
+      paiements.slice().reverse().slice(0,100).map(p => `<tr><td>${fmtDate(p.date_paiement)}</td><td>${p.facture_id}</td><td>${fmtMoney(p.montant)}</td><td>${p.mode||'—'}</td></tr>`).join('')
+    }</tbody></table>` : '<p style="color:#718096;padding:10px;">Aucun paiement.</p>';
+  }
+}
+function openPaiementModal(id) {
+  const f = (state.factures || []).find(x => Number(x.id)===Number(id));
+  if (!f) return;
+  showModal(`
+    <h3>Paiement — ${f.numero}</h3>
+    <p style="color:#718096;">Reste à payer : <strong>${fmtMoney(f.montant_restant)}</strong></p>
+    <label>Montant (FCFA)</label><input id="payMontant" type="number" value="${f.montant_restant}">
+    <label>Mode</label><select id="payMode"><option>ESPECES</option><option>MOBILE_MONEY</option><option>VIREMENT</option><option>AUTRE</option></select>
+    <label>Référence</label><input id="payRef">
+    <div class="modal-actions"><button class="btn-secondary" onclick="closeModal()">Annuler</button><button class="btn-primary" onclick="submitPaiement(${id})">Enregistrer</button></div>
+  `);
+}
+async function submitPaiement(id) {
+  const montant = Number(document.getElementById('payMontant').value);
+  try {
+    await api('savePaiement', { factureId: id, montant, mode: document.getElementById('payMode').value, reference: document.getElementById('payRef').value });
+    closeModal(); toast('Paiement enregistré', 'success');
+    await loadAll(); renderPaiements();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+/* ============================================================
+   UTILISATEURS
+   ============================================================ */
+function renderUtilisateurs() {
+  const el = document.getElementById('utilisateursList');
+  if (!el) return;
+  const users = Array.isArray(state.users) ? state.users : [];
+  if (!users.length) {
+    el.innerHTML = '<p style="color:#718096;padding:10px;">Aucun utilisateur.</p>';
+    return;
+  }
+  el.innerHTML = `
+    <table>
+      <thead><tr><th>Prénom</th><th>Nom</th><th>Login</th><th>Rôle</th><th>Statut</th><th>Actions</th></tr></thead>
+      <tbody>
+        ${users.map(u => `
+          <tr>
+            <td>${u.prenom || ''}</td>
+            <td>${u.nom || ''}</td>
+            <td><code>${u.login || ''}</code></td>
+            <td>${({ADMIN_PRINCIPAL:'Admin Principal', ADMIN_SECONDAIRE:'Admin Secondaire', AGENT:'Agent'})[u.role] || u.role}</td>
+            <td>${u.actif ? '✅ Actif' : '❌ Inactif'}</td>
+            <td>
+              ${u.role !== 'ADMIN_PRINCIPAL' ? `
+                <button class="btn-secondary btn-sm" onclick="openUserModal(${u.id})">✏️</button>
+                <button class="btn-${u.actif ? 'danger' : 'primary'} btn-sm" onclick="toggleUser(${u.id})">
+                  ${u.actif ? '🚫' : '✅'}
+                </button>
+              ` : '<span style="color:#a0aec0;font-style:italic;font-size:12px;">Non modifiable</span>'}
+            </td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+async function submitUser(id) {
+  const elPrenom = document.getElementById('uPrenom');
+  const elNom = document.getElementById('uNom');
+  const elLogin = document.getElementById('uLogin');
+  if (!elPrenom || !elNom || !elLogin) return toast('Formulaire incomplet', 'error');
+
+  const data = {
+    id: id || null,
+    prenom: elPrenom.value.trim(),
+    nom: elNom.value.trim(),
+    login: elLogin.value.trim(),
+    telephone: document.getElementById('uTel')?.value.trim() || '',
+    role: document.getElementById('uRole')?.value,
+    password: document.getElementById('uPwd')?.value || ''
+  };
+
+  if (!data.prenom || !data.nom) return toast('Prénom et nom requis', 'error');
+  if (!id && !data.login) return toast('Login requis', 'error');
+  if (!id && !data.password) return toast('Mot de passe requis', 'error');
+  if (data.password && data.password.length < 6) return toast('Mot de passe : minimum 6 caractères', 'error');
+
+  try {
+    await api('saveUser', data);
+    closeModal();
+    toast(id ? 'Utilisateur modifié' : 'Utilisateur créé', 'success');
+    state.users = await api('listUsers');
+    renderUtilisateurs();
+  } catch (e) {
+    toast(e.message || 'Erreur', 'error');
+  }
+}
+
+async function toggleUser(id) {
+  if (!confirm('Changer le statut de cet utilisateur ?')) return;
+  try {
+    await api('toggleUser', { id });
+    state.users = await api('listUsers');
+    renderUtilisateurs();
+    toast('Statut modifié', 'success');
+  } catch (e) {
+    toast(e.message || 'Erreur', 'error');
+  }
+}
+
+/* ============================================================
+   MOT DE PASSE / MODALES / IMPRESSION / INIT
+   ============================================================ */
+function togglePassword(inputId, btn) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+  btn.textContent = inp.type === 'password' ? '👁️' : '🙈';
+}
+function openChangePassword() {
+  showModal(`
+    <h3>Changer mon mot de passe</h3>
+    <label>Actuel</label><input id="cpOld" type="password">
+    <label>Nouveau (min 6)</label><input id="cpNew" type="password">
+    <label>Confirmer</label><input id="cpNew2" type="password">
+    <div class="modal-actions"><button class="btn-secondary" onclick="closeModal()">Annuler</button><button class="btn-primary" onclick="submitChangePwd()">Enregistrer</button></div>
+  `);
+}
+async function submitChangePwd() {
+  const oldPwd = document.getElementById('cpOld').value;
+  const newPwd = document.getElementById('cpNew').value;
+  const newPwd2 = document.getElementById('cpNew2').value;
+  if (newPwd !== newPwd2) return toast('Mots de passe différents', 'error');
+  try { await api('changePassword', { oldPwd, newPwd }); closeModal(); toast('Mot de passe modifié', 'success'); }
+  catch(e) { toast(e.message, 'error'); }
+}
+
+/* ============================================================
+   COMPTE PROPRIÉTAIRE — Auto-inscription + dashboard
+   ============================================================ */
+function openRegisterModal() {
+  showModal(`
+    <h3>Créer un compte propriétaire</h3>
+    <p style="color:#718096; font-size:13px; margin-bottom:12px;">
+      Votre numéro de téléphone doit correspondre à un membre déjà enregistré.
+    </p>
+
+    <label>Téléphone</label>
+    <input id="regTel" placeholder="Ex: 771111111" autocomplete="tel">
+
+    <label>Mot de passe (min 6)</label>
+    <div class="password-wrapper">
+      <input id="regPwd" type="password">
+      <button type="button" class="password-toggle" onclick="togglePassword('regPwd', this)">👁️</button>
+    </div>
+
+    <label>Confirmer le mot de passe</label>
+    <div class="password-wrapper">
+      <input id="regPwd2" type="password">
+      <button type="button" class="password-toggle" onclick="togglePassword('regPwd2', this)">👁️</button>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal()">Annuler</button>
+      <button class="btn-primary" onclick="submitRegisterOwner()">Créer mon compte</button>
+    </div>
+  `);
+}
+
+async function submitRegisterOwner() {
+  const telephone = (document.getElementById('regTel')?.value || '').trim();
+  const password  = document.getElementById('regPwd')?.value || '';
+  const password2 = document.getElementById('regPwd2')?.value || '';
+
+  if (!telephone) return toast('Numéro de téléphone requis', 'error');
+  if (password.length < 6) return toast('Mot de passe : minimum 6 caractères', 'error');
+  if (password !== password2) return toast('Les mots de passe ne correspondent pas', 'error');
+
+  try {
+    const res = await api('registerOwner', { telephone, password, password2 });
+    closeModal();
+    toast('Compte créé ! Connectez-vous avec votre numéro.', 'success');
+    setTimeout(() => {
+      document.getElementById('loginUser').value = res.login;
+      document.getElementById('loginPwd').focus();
+    }, 400);
+  } catch (e) {
+    toast(e.message || 'Erreur', 'error');
+  }
+}
+
+async function loadOwnerData() {
+  try {
+    state.ownerData = await api('getOwnerDashboard');
+  } catch (e) {
+    state.ownerData = { error: e.message || 'Erreur' };
+  }
+}
+
+function renderOwnerDashboard() {
+  const el = document.getElementById('ownerContent');
+  if (!el) return;
+
+  const d = state.ownerData;
+  if (!d || d.error) {
+    el.innerHTML = `<div style="padding:14px; background:#fff5f5; border-left:4px solid #c53030; border-radius:6px;">
+      ⚠️ ${d && d.error ? d.error : 'Erreur de chargement'}
+    </div>`;
+    return;
+  }
+
+  const m = d.membre || {};
+  const r = d.robinet;
+  const s = d.stats || {};
+  const factures = d.factures || [];
+  const releves = d.releves || [];
+  const paiements = d.paiements || [];
+
+  let html = `
+    <div style="background:#ebf8ff; padding:16px; border-radius:10px; margin-bottom:16px;">
+      <div style="font-size:20px; font-weight:700; color:#1e88e5; margin-bottom:4px;">
+        ${m.prenom || ''} ${m.nom || ''}
+      </div>
+      <div style="font-size:13px; color:#4a5568;">
+        CNI : ${m.cni || '—'} · Tél : ${m.telephone || '—'}
+      </div>
+      ${r ? `
+        <div style="margin-top:10px; padding-top:10px; border-top:1px solid #bee3f8;">
+          <strong>Robinet :</strong> ${r.code} ·
+          <strong>Compteur :</strong> ${r.compteur_numero || '—'} ·
+          <strong>Index actuel :</strong> ${Number(r.index_actuel).toLocaleString('fr-FR')} m³
+        </div>` : '<div style="color:#c53030; margin-top:10px;">Aucun compteur configuré.</div>'}
+    </div>
+
+    <div class="grid-3" style="margin-bottom:20px;">
+      <div class="stat">
+        <div class="label">Consommation totale</div>
+        <div class="value">${Number(s.consommationTotale || 0).toLocaleString('fr-FR', {maximumFractionDigits:3})} m³</div>
+      </div>
+      <div class="stat">
+        <div class="label">Total facturé</div>
+        <div class="value">${fmtMoney(s.totalFacture)}</div>
+      </div>
+      <div class="stat">
+        <div class="label">Total payé</div>
+        <div class="value" style="color:#2f855a;">${fmtMoney(s.totalPaye)}</div>
+      </div>
+      <div class="stat">
+        <div class="label">Reste à payer</div>
+        <div class="value" style="color:${(s.totalDu || 0) > 0 ? '#c53030' : '#2f855a'};">${fmtMoney(s.totalDu)}</div>
+      </div>
+      <div class="stat">
+        <div class="label">Factures impayées</div>
+        <div class="value" style="color:${s.facturesImpayees > 0 ? '#c53030' : '#2f855a'};">${s.facturesImpayees || 0}</div>
+      </div>
+      <div class="stat">
+        <div class="label">Prix du m³</div>
+        <div class="value">${s.prixM3 ? fmtMoney(s.prixM3) : '—'}</div>
+      </div>
+    </div>
+  `;
+
+  // Factures
+  if (factures.length) {
+    html += `<h3 style="margin:16px 0 8px 0; font-size:16px;">🧾 Mes factures</h3>
+      <table>
+        <thead><tr><th>N°</th><th>Période</th><th>Conso</th><th>Montant</th><th>Reste</th><th>Statut</th></tr></thead>
+        <tbody>${factures.slice(0, 20).map(f => {
+          const st = String(f.statut || 'IMPAYEE').toUpperCase();
+          const badge = st === 'PAYEE' ? 'badge-paye' : st === 'PARTIELLE' ? 'badge-part' : 'badge-impa';
+          const label = st === 'PAYEE' ? 'Payée' : st === 'PARTIELLE' ? 'Partielle' : 'Impayée';
+          return `<tr>
+            <td><strong>${f.numero || ''}</strong></td>
+            <td>${fmtDate(f.periode_fin)}</td>
+            <td>${fmtNum(f.consommation_m3)} m³</td>
+            <td>${fmtMoney(f.montant_facture)}</td>
+            <td>${fmtMoney(f.montant_restant)}</td>
+            <td><span class="badge ${badge}">${label}</span></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table>`;
+  } else {
+    html += `<p style="color:#718096; padding:10px;">Aucune facture pour le moment.</p>`;
+  }
+
+  // Relevés
+  if (releves.length) {
+    html += `<h3 style="margin:20px 0 8px 0; font-size:16px;">📝 Mes relevés</h3>
+      <table>
+        <thead><tr><th>Mois</th><th>Index relevé</th></tr></thead>
+        <tbody>${releves.slice(0, 20).map(r => `
+          <tr>
+            <td>${fmtMois(r.mois, r.annee)}</td>
+            <td>${fmtNum(r.index_valeur)} m³</td>
+          </tr>`).join('')}</tbody>
+      </table>`;
+  }
+
+  // Paiements
+  if (paiements.length) {
+    html += `<h3 style="margin:20px 0 8px 0; font-size:16px;">💰 Mes paiements</h3>
+      <table>
+        <thead><tr><th>Date</th><th>Montant</th><th>Mode</th><th>Référence</th></tr></thead>
+        <tbody>${paiements.slice(0, 20).map(p => `
+          <tr>
+            <td>${fmtDate(p.date_paiement)}</td>
+            <td><strong>${fmtMoney(p.montant)}</strong></td>
+            <td>${p.mode || '—'}</td>
+            <td>${p.reference || '—'}</td>
+          </tr>`).join('')}</tbody>
+      </table>`;
+  }
+
+  el.innerHTML = html;
+}
+
+function showModal(html) {
+  document.getElementById('modalContent').innerHTML = html;
+  document.getElementById('modal').classList.remove('hidden');
+}
+function closeModal() { document.getElementById('modal').classList.add('hidden'); }
+function todayISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function computeDateLimite(dateStr, delai) {
+  if (!dateStr) return '';
+  const [y,m,d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m-1, d);
+  dt.setDate(dt.getDate() + Number(delai||0));
+  return dt.toLocaleDateString('fr-FR');
+}
+function openPrintModal() {
+  if (state.user.role === 'AGENT') return toast('Impression réservée aux admins', 'error');
+  showModal(`
+    <h3>🖨️ Imprimer</h3>
+    <label>Type</label>
+    <div style="display:flex;gap:12px;margin:10px 0;">
+      <label style="display:flex;gap:6px;align-items:center;"><input type="radio" name="printType" value="one" checked onchange="togglePrintType()"> Un compte</label>
+      <label style="display:flex;gap:6px;align-items:center;"><input type="radio" name="printType" value="all" onchange="togglePrintType()"> Tout</label>
+    </div>
+    <label>Date de distribution (non imprimée)</label>
+    <input id="printDateDistribution" type="date" value="${todayISO()}">
+    <div id="printOne" style="margin-top:10px;">
+      <label>Rechercher facture</label>
+      <input id="printSearch" oninput="searchPrintFactures()" placeholder="N° ou nom...">
+      <div id="printSearchResults" style="max-height:180px;overflow:auto;margin-top:6px;border:1px solid #e2e8f0;border-radius:6px;"></div>
+    </div>
+    <div id="printAll" class="hidden" style="margin-top:10px;">
+      <div class="form-row">
+        <div><label>Année</label><input id="printAnnee" type="number" value="${new Date().getFullYear()}"></div>
+        <div><label>Forage</label><select id="printForage"><option value="">Tous</option>${(state.forages||[]).map(f=>`<option value="${f.id}">${f.nom}</option>`).join('')}</select></div>
+      </div>
+    </div>
+    <div class="modal-actions"><button class="btn-secondary" onclick="closeModal()">Annuler</button><button class="btn-primary" onclick="executePrint()">Imprimer</button></div>
+  `);
+  searchPrintFactures();
+}
+function togglePrintType() {
+  const t = document.querySelector('input[name="printType"]:checked').value;
+  document.getElementById('printOne').classList.toggle('hidden', t !== 'one');
+  document.getElementById('printAll').classList.toggle('hidden', t !== 'all');
+}
+function searchPrintFactures() {
+  const q = (document.getElementById('printSearch')?.value||'').toLowerCase();
+  const el = document.getElementById('printSearchResults');
+  if (!el) return;
+  const list = (state.factures||[]).filter(f => !q || (f.numero||'').toLowerCase().includes(q)).slice(0,30);
+  el.innerHTML = list.map(f => `<div style="padding:8px;cursor:pointer;border-bottom:1px solid #edf2f7;" onclick="selectPrintFacture(${f.id})">${f.numero} — ${fmtMoney(f.montant_facture)}</div>`).join('') || '<div style="padding:8px;color:#718096;">Aucune facture</div>';
+}
+let _selectedPrintFactureId = null;
+function selectPrintFacture(id) {
+  _selectedPrintFactureId = id;
+  const f = (state.factures||[]).find(x=>Number(x.id)===Number(id));
+  if (f) document.getElementById('printSearch').value = f.numero;
+  document.getElementById('printSearchResults').innerHTML = '';
+}
+async function executePrint() {
+  const type = document.querySelector('input[name="printType"]:checked').value;
+  const dateDist = document.getElementById('printDateDistribution')?.value || todayISO();
+  try {
+    let data = [];
+    if (type === 'one') {
+      if (!_selectedPrintFactureId) return toast('Sélectionnez une facture', 'error');
+      await api('setDistributionDate', { factureIds:[_selectedPrintFactureId], dateDistribution: dateDist });
+      const d = await api('getFactureDetail', { factureId: _selectedPrintFactureId });
+      data = [d];
+    } else {
+      const annee = Number(document.getElementById('printAnnee').value)||null;
+      const forage_id = document.getElementById('printForage').value||null;
+      const res = await api('getFacturesForPrint', { annee, forage_id });
+      const ids = (res.factures||[]).map(x=>x.facture.id);
+      if (ids.length) await api('setDistributionDate', { factureIds: ids, dateDistribution: dateDist });
+      const res2 = await api('getFacturesForPrint', { annee, forage_id });
+      data = res2.factures||[];
+    }
+    closeModal();
+    document.getElementById('printArea').innerHTML = data.map(d => renderFactureHTML(d, computeDateLimite(dateDist, state.config?.delai_paiement||30))).join('');
+    setTimeout(() => { window.print(); setTimeout(()=>document.getElementById('printArea').innerHTML='',1000); }, 200);
+  } catch(e) { toast(e.message, 'error'); }
+}
+function renderFactureHTML(d, dateLimite) {
+  const f = d.facture, mb = d.membre, rb = d.robinet, fg = d.forage;
+  return `<div class="facture-print">
+    <div class="header"><div><h2>💧 GESTEAU</h2><strong>${fg?fg.nom:''}</strong><br>${fg&&fg.village?'Village : '+fg.village:''}</div>
+    <div style="text-align:right;"><strong>FACTURE ${f.numero}</strong><br>Émise le ${fmtDate(f.date_emission)}<br>Année ${new Date(f.periode_fin).getFullYear()} · Prix m³ : ${fmtMoney(f.prix_m3)}</div></div>
+    <div class="titre-facture">FACTURE D'EAU</div><hr>
+    <div style="margin:14px 0;"><strong>Membre :</strong> ${mb?mb.prenom+' '+mb.nom:''} | <strong>CNI :</strong> ${mb?mb.cni:''} | <strong>Tél :</strong> ${mb?mb.telephone:''}<br><strong>Robinet :</strong> ${rb?rb.code:''} | <strong>Compteur :</strong> ${rb?rb.compteur_numero:''}</div>
+    <table><tr><th>Période facturée</th><td>${fmtDate(f.periode_debut)} → ${fmtDate(f.periode_fin)} (${f.nombre_mois} mois)</td></tr>
+    <tr><th>Index ancien</th><td>${fmtNum(f.index_ancien)} m³</td></tr><tr><th>Index nouveau</th><td>${fmtNum(f.index_nouveau)} m³</td></tr>
+    <tr><th>Consommation</th><td><strong>${fmtNum(f.consommation_m3)} m³</strong></td></tr>
+    <tr><th>Prix du m³</th><td>${fmtMoney(f.prix_m3)}</td></tr>
+    <tr><th>Montant facture</th><td><strong>${fmtMoney(f.montant_facture)}</strong></td></tr>
+    ${Number(f.bon_coupure||0)>0?`<tr><th>Bon de coupure</th><td><strong style="color:#c53030;">${fmtMoney(f.bon_coupure)}</strong></td></tr>`:''}
+    <tr><th>Date limite de paiement</th><td><strong>${dateLimite||'—'}</strong></td></tr></table>
+    <div class="total">MONTANT NET À PAYER : ${fmtMoney(d.montantNet)}</div>
+    <div class="civic-footer">💧 J'ai besoin d'eau, je paie ma facture.</div>
+  </div>`;
+}
+
+document.getElementById('loginPwd')?.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+document.getElementById('loginUser')?.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !document.getElementById('mainView').classList.contains('hidden')) {
+    const modal = document.getElementById('modal');
+    if (modal && !modal.classList.contains('hidden')) return;
+    showHome();
+  }
+});
+(async function init() {
+  const ok = await tryRestoreSession();
+  if (!ok) document.getElementById('loginView').classList.remove('hidden');
+})();
+
+</script>
+</body>
+</html>

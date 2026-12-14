@@ -1,0 +1,18 @@
+{
+  "name": "GESTEAU — Gestion de l'eau",
+  "short_name": "GESTEAU",
+  "description": "Gestion des forages, compteurs et factures d'eau",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f0f4f8",
+  "theme_color": "#1e88e5",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
