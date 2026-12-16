@@ -893,53 +893,31 @@ async function enterApp() {
    ============================================================ */
 async function loadAll() {
   const safeArray = v => (Array.isArray(v) ? v : []);
-  const defaults  = { annee_active: new Date().getFullYear(), delai_paiement: 30 };
-
-  // Correspondance action serveur → clé de state
-  const collections = [
-    ['listForages',   'forages'],
-    ['listTarifs',    'tarifs'],
-    ['listMembres',   'membres'],
-    ['listRobinets',  'robinets'],
-    ['listFactures',  'factures'],
-    ['listReleves',   'releves'],
-    ['listPaiements', 'paiements']
-  ];
-
-  const isAdmin = state.user && state.user.role !== 'AGENT';
+  const defaults = { annee_active: new Date().getFullYear(), delai_paiement: 30 };
+  const includeUsers = state.user && state.user.role !== 'AGENT' && state.user.role !== 'PROPRIETAIRE';
 
   try {
-    // 1) Chargement en parallèle : collections + config + users (si admin)
-    const results = await Promise.all([
-      ...collections.map(([action]) => api(action).catch(() => [])),
-      api('getConfig').catch(() => defaults),
-      isAdmin ? api('listUsers').catch(() => []) : Promise.resolve([])
-    ]);
+    const res = await api('loadAllData', { includeUsers });
+    if (res && res.error) throw new Error(res.error);
 
-    // 2) Alimentation de state pour chaque collection
-    collections.forEach(([, key], i) => {
-      state[key] = safeArray(results[i]);
-    });
+    state.forages   = safeArray(res.forages);
+    state.tarifs    = safeArray(res.tarifs);
+    state.membres   = safeArray(res.membres);
+    state.robinets  = safeArray(res.robinets);
+    state.factures  = safeArray(res.factures);
+    state.releves   = safeArray(res.releves);
+    state.paiements = safeArray(res.paiements);
+    state.users     = safeArray(res.users);
 
-    // 3) Configuration
-    const cfg = results[collections.length] || defaults;
-    const delaiVal = cfg.delai_paiement;
+    const cfg = res.config || defaults;
     state.config = {
       annee_active: Number(cfg.annee_active) || defaults.annee_active,
-      delai_paiement: (delaiVal !== null && delaiVal !== undefined && !isNaN(Number(delaiVal)))
-        ? Number(delaiVal)
+      delai_paiement: (cfg.delai_paiement !== null && cfg.delai_paiement !== undefined)
+        ? Number(cfg.delai_paiement)
         : defaults.delai_paiement
     };
-
-    // 4) Utilisateurs (vide si agent)
-    state.users = safeArray(results[collections.length + 1]);
-
   } catch (e) {
     console.error('loadAll :', e);
-    // Filet de sécurité : jamais d'état corrompu
-    collections.forEach(([, key]) => { state[key] = safeArray(state[key]); });
-    state.users  = safeArray(state.users);
-    state.config = state.config || { ...defaults };
   }
 }
 
@@ -1386,6 +1364,7 @@ function updateCollecteCalc() {
   if (conso < 0) { el.innerHTML = '<span style="color:#c53030;">⚠️ Index inférieur</span>'; return; }
   el.innerHTML = `Conso : ${fmtNum(conso)} m³<br>Montant : <span style="color:#1e88e5;">${fmtMoney(Math.round(conso * ctx.prixM3))}</span>`;
 }
+
 async function saveCollecte() {
   const ctx = window._collecteCtx, membreId = window._collecteMembreId;
   if (!membreId || !ctx) return toast('Contexte manquant', 'error');
@@ -1394,14 +1373,24 @@ async function saveCollecte() {
   const raw = document.getElementById('collecteIndex').value;
   const indexNouveau = Number(raw);
   if (raw === '' || isNaN(indexNouveau)) return toast('Index requis', 'error');
+
   try {
     const res = await api('saveReleve', { membreId, annee, mois, indexNouveau, notes: document.getElementById('collecteNotes').value });
     toast('Facture ' + res.numero + ' générée', 'success');
     annulerCollecte();
-    await loadAll();
+
+    // ✅ Rechargement ciblé : seulement relevés + factures
+    const [relevesRes, facturesRes] = await Promise.all([
+      api('listReleves').catch(() => []),
+      api('listFactures').catch(() => [])
+    ]);
+    state.releves = Array.isArray(relevesRes) ? relevesRes : [];
+    state.factures = Array.isArray(facturesRes) ? facturesRes : [];
+
     if (typeof renderReleves === 'function') renderReleves();
   } catch (e) { toast(e.message, 'error'); }
 }
+
 function renderReleves() {
   const el = document.getElementById('relevesList');
   if (!el) return;
@@ -1477,32 +1466,126 @@ async function openFactureDetail(factureId) {
 /* ============================================================
    PAIEMENTS
    ============================================================ */
-async function renderPaiements() {
+/* ============================================================
+   RENDU DES PAIEMENTS
+   - fromCache = false (défaut) : recharge depuis le serveur
+   - fromCache = true : rend directement depuis state (après un paiement)
+   ============================================================ */
+async function renderPaiements(fromCache = false) {
   const elA = document.getElementById('paiementsList');
   const elH = document.getElementById('paiementsHistoryList');
-  if (elA) elA.innerHTML = '<p style="color:#718096;padding:10px;">Chargement...</p>';
-  if (elH) elH.innerHTML = '<p style="color:#718096;padding:10px;">Chargement...</p>';
-  try {
-    const [fRes, pRes] = await Promise.all([api('listFactures').catch(()=>[]), api('listPaiements').catch(()=>[])]);
-    state.factures = Array.isArray(fRes) ? fRes : [];
-    state.paiements = Array.isArray(pRes) ? pRes : [];
-  } catch(e) {}
-  const factures = state.factures || [], paiements = state.paiements || [], membres = state.membres || [];
-  const q = (document.getElementById('paiementSearch')?.value || '').toLowerCase().trim();
-  const attente = factures.filter(f => String(f.statut||'IMPAYEE').toUpperCase() !== 'PAYEE' && Number(f.montant_restant||0)>0);
-  if (elA) {
-    elA.innerHTML = attente.length ? `<table><thead><tr><th>Facture</th><th>Membre</th><th>Période</th><th>Reste</th><th></th></tr></thead><tbody>${
-      attente.map(f => {
-        const m = membres.find(x => String(x.id)===String(f.membre_id));
-        return `<tr><td>${f.numero}</td><td>${m ? m.prenom+' '+m.nom : '—'}</td><td>${fmtDate(f.periode_fin)}</td><td><strong>${fmtMoney(f.montant_restant)}</strong></td><td><button class="btn-primary btn-sm" onclick="openPaiementModal(${f.id})">💰 Payer</button></td></tr>`;
-      }).join('')}</tbody></table>` : '<p style="color:#718096;padding:10px;">Aucune facture en attente.</p>';
+
+  if (!fromCache) {
+    if (elA) elA.innerHTML = '<p style="color:#718096;padding:10px;">Chargement...</p>';
+    if (elH) elH.innerHTML = '<p style="color:#718096;padding:10px;">Chargement...</p>';
+
+    try {
+      const [facturesRes, paiementsRes] = await Promise.all([
+        api('listFactures'),
+        api('listPaiements')
+      ]);
+      state.factures = Array.isArray(facturesRes) ? facturesRes : [];
+      state.paiements = Array.isArray(paiementsRes) ? paiementsRes : [];
+    } catch (e) {
+      const msg = `<p style="color:#c53030; padding:10px;">Erreur : ${e.message}</p>`;
+      if (elA) elA.innerHTML = msg;
+      if (elH) elH.innerHTML = msg;
+      return;
+    }
   }
+
+  const factures = Array.isArray(state.factures) ? state.factures : [];
+  const paiements = Array.isArray(state.paiements) ? state.paiements : [];
+  const membres = Array.isArray(state.membres) ? state.membres : [];
+  const q = (document.getElementById('paiementSearch')?.value || '').toLowerCase().trim();
+
+  // ---- Factures en attente ----
+  let attente = factures.filter(f =>
+    String(f.statut || 'IMPAYEE').toUpperCase() !== 'PAYEE' &&
+    Number(f.montant_restant || 0) > 0
+  );
+
+  if (q) {
+    attente = attente.filter(f => {
+      const m = membres.find(x => String(x.id) === String(f.membre_id));
+      const hay = `${f.numero || ''} ${m ? (m.prenom || '') + ' ' + (m.nom || '') + ' ' + (m.cni || '') : ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }
+  attente.sort((a, b) => Number(a.id) - Number(b.id));
+
+  if (elA) {
+    if (attente.length === 0) {
+      elA.innerHTML = '<p style="color:#718096; padding:10px;">Aucune facture en attente de paiement.</p>';
+    } else {
+      elA.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Facture</th>
+              <th>Membre</th>
+              <th>Période</th>
+              <th>Reste à payer</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${attente.map(f => {
+              const m = membres.find(x => String(x.id) === String(f.membre_id));
+              return `<tr>
+                <td><strong>${f.numero || '—'}</strong></td>
+                <td>${m ? (m.prenom || '') + ' ' + (m.nom || '') : '—'}</td>
+                <td>${fmtDate(f.periode_fin)}</td>
+                <td><strong>${fmtMoney(f.montant_restant)}</strong></td>
+                <td><button class="btn-primary btn-sm" onclick="openPaiementModal(${f.id})">💰 Payer</button></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>`;
+    }
+  }
+
+  // ---- Historique ----
   if (elH) {
-    elH.innerHTML = paiements.length ? `<table><thead><tr><th>Date</th><th>Facture</th><th>Montant</th><th>Mode</th></tr></thead><tbody>${
-      paiements.slice().reverse().slice(0,100).map(p => `<tr><td>${fmtDate(p.date_paiement)}</td><td>${p.facture_id}</td><td>${fmtMoney(p.montant)}</td><td>${p.mode||'—'}</td></tr>`).join('')
-    }</tbody></table>` : '<p style="color:#718096;padding:10px;">Aucun paiement.</p>';
+    const sorted = paiements.slice().sort((a, b) =>
+      new Date(b.date_paiement || 0).getTime() - new Date(a.date_paiement || 0).getTime()
+    );
+    if (sorted.length === 0) {
+      elH.innerHTML = '<p style="color:#718096; padding:10px;">Aucun paiement enregistré.</p>';
+    } else {
+      const facturesById = {};
+      factures.forEach(f => { facturesById[String(f.id)] = f; });
+      elH.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Facture</th>
+              <th>Membre</th>
+              <th>Montant</th>
+              <th>Mode</th>
+              <th>Référence</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${sorted.slice(0, 200).map(p => {
+              const f = facturesById[String(p.facture_id)];
+              const m = f ? membres.find(x => String(x.id) === String(f.membre_id)) : null;
+              return `<tr>
+                <td>${fmtDate(p.date_paiement)}</td>
+                <td>${f ? (f.numero || '—') : '—'}</td>
+                <td>${m ? (m.prenom || '') + ' ' + (m.nom || '') : '—'}</td>
+                <td><strong>${fmtMoney(p.montant)}</strong></td>
+                <td>${p.mode || '—'}</td>
+                <td>${p.reference || '—'}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>`;
+    }
   }
 }
+
 function openPaiementModal(id) {
   const f = (state.factures || []).find(x => Number(x.id)===Number(id));
   if (!f) return;
@@ -1515,13 +1598,39 @@ function openPaiementModal(id) {
     <div class="modal-actions"><button class="btn-secondary" onclick="closeModal()">Annuler</button><button class="btn-primary" onclick="submitPaiement(${id})">Enregistrer</button></div>
   `);
 }
+
 async function submitPaiement(id) {
-  const montant = Number(document.getElementById('payMontant').value);
+  const elMontant = document.getElementById('payMontant');
+  const elMode = document.getElementById('payMode');
+  const elRef = document.getElementById('payRef');
+  const elNotes = document.getElementById('payNotes');
+
+  if (!elMontant) return toast('Formulaire incomplet', 'error');
+  const montant = Number(elMontant.value);
+  if (isNaN(montant) || montant <= 0) return toast('Montant invalide', 'error');
+
   try {
-    await api('savePaiement', { factureId: id, montant, mode: document.getElementById('payMode').value, reference: document.getElementById('payRef').value });
-    closeModal(); toast('Paiement enregistré', 'success');
-    await loadAll(); renderPaiements();
-  } catch(e) { toast(e.message, 'error'); }
+    const res = await api('savePaiement', {
+      factureId: id,
+      montant,
+      mode: elMode ? elMode.value : 'ESPECES',
+      reference: elRef ? elRef.value.trim() : '',
+      notes: elNotes ? elNotes.value.trim() : ''
+    });
+
+    // Le serveur renvoie les listes à jour : on met à jour state sans refetch
+    if (Array.isArray(res.paiements)) state.paiements = res.paiements;
+    if (Array.isArray(res.factures)) state.factures = res.factures;
+
+    closeModal();
+    toast('Paiement enregistré', 'success');
+
+    // Rendu depuis le cache (aucun appel réseau supplémentaire)
+    renderPaiements(true);
+    if (typeof renderDailyPayments === 'function') renderDailyPayments();
+  } catch (e) {
+    toast(e.message || 'Erreur lors du paiement', 'error');
+  }
 }
 
 /* ============================================================
@@ -1623,13 +1732,18 @@ function openChangePassword() {
     <div class="modal-actions"><button class="btn-secondary" onclick="closeModal()">Annuler</button><button class="btn-primary" onclick="submitChangePwd()">Enregistrer</button></div>
   `);
 }
+
 async function submitChangePwd() {
   const oldPwd = document.getElementById('cpOld').value;
   const newPwd = document.getElementById('cpNew').value;
   const newPwd2 = document.getElementById('cpNew2').value;
   if (newPwd !== newPwd2) return toast('Mots de passe différents', 'error');
-  try { await api('changePassword', { oldPwd, newPwd }); closeModal(); toast('Mot de passe modifié', 'success'); }
-  catch(e) { toast(e.message, 'error'); }
+  try {
+    await api('changePassword', { oldPwd, newPwd });
+    closeModal();
+    toast('Mot de passe modifié', 'success');
+    // ✅ Pas de rechargement : aucun état frontend n'a changé
+  } catch (e) { toast(e.message, 'error'); }
 }
 
 /* ============================================================
@@ -1986,6 +2100,12 @@ function setDailyPayDate(offset) {
   renderDailyPayments();
 }
 
+/* ============================================================
+   SITUATION JOURNALIÈRE DES PAIEMENTS — rendu
+   ============================================================ */
+/* ============================================================
+   SITUATION JOURNALIÈRE DES PAIEMENTS — sans détail des lignes
+   ============================================================ */
 async function renderDailyPayments() {
   const el = document.getElementById('dailyPaySummary');
   if (!el) return;
@@ -2004,17 +2124,8 @@ async function renderDailyPayments() {
 
     const nb = Number(res.nombre_paiements || 0);
     const total = Number(res.total_encaisse || 0);
-    const parMode = res.par_mode || {};
-    const paiements = res.paiements || [];
     const remb = res.remboursements_jour || { nombre: 0, total_restant: 0, factures: [] };
     const periodes = res.periodes_concernees || [];
-
-    const modeLabels = {
-      ESPECES: '💵 Espèces',
-      MOBILE_MONEY: '📱 Mobile Money',
-      VIREMENT: '🏦 Virement',
-      AUTRE: '📝 Autre'
-    };
 
     let html = `
       <div class="grid-3" style="margin-bottom:16px;">
@@ -2058,7 +2169,7 @@ async function renderDailyPayments() {
               ${remb.factures.map(f => `
                 <tr>
                   <td><strong>${f.facture_numero || '—'}</strong></td>
-                  <td>${(f.membre_prenom + ' ' + f.membre_nom).trim() || '—'}</td>
+                  <td>${((f.membre_prenom || '') + ' ' + (f.membre_nom || '')).trim() || '—'}</td>
                   <td>${fmtDate(f.periode_fin)}</td>
                   <td>${fmtMoney(f.montant_facture)}</td>
                   <td><strong style="color:#c53030;">${fmtMoney(f.montant_restant)}</strong></td>
@@ -2101,68 +2212,7 @@ async function renderDailyPayments() {
       `;
     }
 
-    // ===== Répartition par mode =====
-    const modeKeys = Object.keys(parMode);
-    if (modeKeys.length) {
-      html += `
-        <h3 style="margin:14px 0 8px; font-size:15px;">Répartition par mode de paiement</h3>
-        <table style="margin-bottom:16px;">
-          <thead><tr><th>Mode</th><th>Nombre</th><th>Montant</th></tr></thead>
-          <tbody>
-            ${modeKeys.map(m => `
-              <tr>
-                <td>${modeLabels[m] || m}</td>
-                <td>${parMode[m].count}</td>
-                <td><strong>${fmtMoney(parMode[m].amount)}</strong></td>
-              </tr>`).join('')}
-          </tbody>
-        </table>`;
-    }
-
-    // ===== Détail des paiements =====
-    if (paiements.length) {
-      html += `
-        <h3 style="margin:14px 0 8px; font-size:15px;">Détail des paiements (${paiements.length})</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Heure</th>
-              <th>Facture</th>
-              <th>Membre</th>
-              <th>Montant</th>
-              <th>Reste facture</th>
-              <th>Mode</th>
-              <th>Référence</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${paiements.map(p => {
-              const d = new Date(p.date_paiement);
-              const heure = !isNaN(d)
-                ? d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-                : '—';
-              const membre = `${p.membre_prenom || ''} ${p.membre_nom || ''}`.trim() || '—';
-              const restant = Number(p.facture_montant_restant || 0);
-              const statut = String(p.facture_statut || '').toUpperCase();
-              let restantCell = '—';
-              if (statut === 'PAYEE') {
-                restantCell = '<span style="color:#2f855a;">✅ Soldée</span>';
-              } else if (restant > 0) {
-                restantCell = `<strong style="color:#c53030;">${fmtMoney(restant)}</strong>`;
-              }
-              return `<tr>
-                <td>${heure}</td>
-                <td><strong>${p.facture_numero || '—'}</strong></td>
-                <td>${membre}</td>
-                <td><strong style="color:#2f855a;">${fmtMoney(p.montant)}</strong></td>
-                <td>${restantCell}</td>
-                <td>${modeLabels[String(p.mode || '').toUpperCase()] || p.mode || '—'}</td>
-                <td>${p.reference || '—'}</td>
-              </tr>`;
-            }).join('')}
-          </tbody>
-        </table>`;
-    } else {
+    if (nb === 0) {
       html += '<p style="color:#718096; padding:10px;">Aucun paiement enregistré pour cette date.</p>';
     }
 
