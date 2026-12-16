@@ -618,7 +618,7 @@
         <div id="paiementsList" style="margin-top:12px;"></div>
       </div>
 
-     <div class="card">
+      <div class="card">
   <h2>📅 Situation journalière</h2>
   <div style="display:flex; gap:10px; align-items:end; margin-bottom:14px; flex-wrap:wrap;">
     <div style="flex:1; min-width:180px;">
@@ -658,7 +658,7 @@
 <div id="printArea"></div>
 
 <!-- ============ TOAST ============ -->
-<div id="toast"></div>  
+<div id="toast"></div> 
 
 <script>
 /* ============================================================
@@ -804,12 +804,35 @@ async function doLogin() {
 }
 
 async function doLogout() {
-  try { await api('logout'); } catch (e) {}
+  const oldToken = state.token;
+
+  // 1) Nettoyage LOCAL immédiat (synchrone) — avant tout appel réseau
   localStorage.removeItem('gesteau_token');
   state.token = null;
   state.user = null;
   document.getElementById('mainView').classList.add('hidden');
   document.getElementById('loginView').classList.remove('hidden');
+  const pwdEl = document.getElementById('loginPwd');
+  if (pwdEl) pwdEl.value = '';
+
+  // 2) Notification serveur (non bloquante, au mieux)
+  if (oldToken) {
+    try {
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(() => {})
+          .withFailureHandler(() => {})
+          .apiCall(oldToken, 'logout', {});
+      } else {
+        fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ token: oldToken, action: 'logout', payload: {} }),
+          redirect: 'follow'
+        }).catch(() => {});
+      }
+    } catch (e) { /* ignore */ }
+  }
 }
 
 async function tryRestoreSession() {
@@ -1911,7 +1934,7 @@ async function executePrint() {
     toast(e.message || 'Erreur lors de la préparation de l’impression', 'error');
   }
 }
- 
+
 function renderFactureHTML(d, dateLimite) {
   const f = d.facture, mb = d.membre, rb = d.robinet, fg = d.forage;
   return `<div class="facture-print">
@@ -1941,11 +1964,15 @@ document.addEventListener('keydown', e => {
   }
 });
 (async function init() {
-  const ok = await tryRestoreSession();
-  if (!ok) document.getElementById('loginView').classList.remove('hidden');
+  // ❌ Ne plus tenter de restaurer la session
+  localStorage.removeItem('gesteau_token');
+  state.token = null;
+  state.user = null;
+  document.getElementById('loginView').classList.remove('hidden');
+  document.getElementById('mainView').classList.add('hidden');
 })();
 
- /* ============================================================
+/* ============================================================
    SITUATION JOURNALIÈRE DES PAIEMENTS
    ============================================================ */
 function setDailyPayDate(offset) {
@@ -1979,6 +2006,8 @@ async function renderDailyPayments() {
     const total = Number(res.total_encaisse || 0);
     const parMode = res.par_mode || {};
     const paiements = res.paiements || [];
+    const remb = res.remboursements_jour || { nombre: 0, total_restant: 0, factures: [] };
+    const periodes = res.periodes_concernees || [];
 
     const modeLabels = {
       ESPECES: '💵 Espèces',
@@ -2004,7 +2033,75 @@ async function renderDailyPayments() {
       </div>
     `;
 
-    // Détail par mode
+    // ===== Restant sur paiements incomplets du jour =====
+    if (remb.nombre > 0) {
+      html += `
+        <div style="background:#fffaf0; border-left:4px solid #b7791f; padding:14px; border-radius:8px; margin-bottom:16px;">
+          <div style="font-size:15px; font-weight:700; color:#b7791f; margin-bottom:8px;">
+            💸 Restant à encaisser sur les paiements incomplets du jour
+          </div>
+          <div style="display:flex; gap:20px; margin-bottom:10px; flex-wrap:wrap; font-size:13px;">
+            <div><strong>${remb.nombre}</strong> facture(s) partiellement payée(s)</div>
+            <div>Reste à encaisser : <strong style="color:#c53030;">${fmtMoney(remb.total_restant)}</strong></div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Facture</th>
+                <th>Membre</th>
+                <th>Période</th>
+                <th>Montant facture</th>
+                <th>Reste à payer</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${remb.factures.map(f => `
+                <tr>
+                  <td><strong>${f.facture_numero || '—'}</strong></td>
+                  <td>${(f.membre_prenom + ' ' + f.membre_nom).trim() || '—'}</td>
+                  <td>${fmtDate(f.periode_fin)}</td>
+                  <td>${fmtMoney(f.montant_facture)}</td>
+                  <td><strong style="color:#c53030;">${fmtMoney(f.montant_restant)}</strong></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // ===== Périodes concernées =====
+    if (periodes.length > 0) {
+      html += `
+        <div style="background:#ebf8ff; border-left:4px solid #1e88e5; padding:14px; border-radius:8px; margin-bottom:16px;">
+          <div style="font-size:15px; font-weight:700; color:#1e88e5; margin-bottom:8px;">
+            📊 Restant à payer dans les périodes concernées
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Période</th>
+                <th>Total factures</th>
+                <th>Factures à payer</th>
+                <th>Montant restant dû</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${periodes.map(per => `
+                <tr>
+                  <td><strong>${per.libelle}</strong></td>
+                  <td>${per.nb_factures_total}</td>
+                  <td><strong style="color:${per.nb_factures_impayees > 0 ? '#c53030' : '#2f855a'};">${per.nb_factures_impayees}</strong></td>
+                  <td><strong style="color:${per.montant_impaye > 0 ? '#c53030' : '#2f855a'};">${fmtMoney(per.montant_impaye)}</strong></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // ===== Répartition par mode =====
     const modeKeys = Object.keys(parMode);
     if (modeKeys.length) {
       html += `
@@ -2022,7 +2119,7 @@ async function renderDailyPayments() {
         </table>`;
     }
 
-    // Détail des paiements
+    // ===== Détail des paiements =====
     if (paiements.length) {
       html += `
         <h3 style="margin:14px 0 8px; font-size:15px;">Détail des paiements (${paiements.length})</h3>
@@ -2033,6 +2130,7 @@ async function renderDailyPayments() {
               <th>Facture</th>
               <th>Membre</th>
               <th>Montant</th>
+              <th>Reste facture</th>
               <th>Mode</th>
               <th>Référence</th>
             </tr>
@@ -2044,11 +2142,20 @@ async function renderDailyPayments() {
                 ? d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
                 : '—';
               const membre = `${p.membre_prenom || ''} ${p.membre_nom || ''}`.trim() || '—';
+              const restant = Number(p.facture_montant_restant || 0);
+              const statut = String(p.facture_statut || '').toUpperCase();
+              let restantCell = '—';
+              if (statut === 'PAYEE') {
+                restantCell = '<span style="color:#2f855a;">✅ Soldée</span>';
+              } else if (restant > 0) {
+                restantCell = `<strong style="color:#c53030;">${fmtMoney(restant)}</strong>`;
+              }
               return `<tr>
                 <td>${heure}</td>
                 <td><strong>${p.facture_numero || '—'}</strong></td>
                 <td>${membre}</td>
                 <td><strong style="color:#2f855a;">${fmtMoney(p.montant)}</strong></td>
+                <td>${restantCell}</td>
                 <td>${modeLabels[String(p.mode || '').toUpperCase()] || p.mode || '—'}</td>
                 <td>${p.reference || '—'}</td>
               </tr>`;
