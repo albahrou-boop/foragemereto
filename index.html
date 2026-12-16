@@ -1838,27 +1838,66 @@ function selectPrintFacture(id) {
 async function executePrint() {
   const type = document.querySelector('input[name="printType"]:checked').value;
   const dateDist = document.getElementById('printDateDistribution')?.value || todayISO();
+
+  let loader = document.getElementById('printLoader');
+  if (!loader) {
+    loader = document.createElement('div');
+    loader.id = 'printLoader';
+    loader.innerHTML = `
+      <div style="width:44px;height:44px;border:4px solid #cbd5e0;border-top-color:#1e88e5;border-radius:50%;animation:spin 0.8s linear infinite;"></div>
+      <strong style="color:#1e88e5;margin-top:12px;">Préparation de l'impression...</strong>
+    `;
+    loader.style.cssText = 'position:fixed;inset:0;background:rgba(255,255,255,0.88);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;';
+    document.body.appendChild(loader);
+
+    const style = document.createElement('style');
+    style.textContent = '@keyframes spin{to{transform:rotate(360deg);}}';
+    document.head.appendChild(style);
+  }
+  loader.style.display = 'flex';
+
   try {
-    let data = [];
-    if (type === 'one') {
-      if (!_selectedPrintFactureId) return toast('Sélectionnez une facture', 'error');
-      await api('setDistributionDate', { factureIds:[_selectedPrintFactureId], dateDistribution: dateDist });
-      const d = await api('getFactureDetail', { factureId: _selectedPrintFactureId });
-      data = [d];
-    } else {
-      const annee = Number(document.getElementById('printAnnee').value)||null;
-      const forage_id = document.getElementById('printForage').value||null;
-      const res = await api('getFacturesForPrint', { annee, forage_id });
-      const ids = (res.factures||[]).map(x=>x.facture.id);
-      if (ids.length) await api('setDistributionDate', { factureIds: ids, dateDistribution: dateDist });
-      const res2 = await api('getFacturesForPrint', { annee, forage_id });
-      data = res2.factures||[];
+    if (type === 'one' && !_selectedPrintFactureId) {
+      loader.style.display = 'none';
+      return toast('Sélectionnez une facture', 'error');
     }
+
+    const payload = {
+      mode: type,
+      dateDistribution: dateDist,
+      factureId: type === 'one' ? _selectedPrintFactureId : null,
+      annee: type === 'all' ? (Number(document.getElementById('printAnnee').value) || null) : null,
+      forage_id: type === 'all' ? (document.getElementById('printForage').value || null) : null
+    };
+
+    const res = await api('printFactures', payload);
+    const data = res.factures || [];
+    if (!data.length) {
+      loader.style.display = 'none';
+      return toast('Aucune facture à imprimer', 'error');
+    }
+
     closeModal();
-    document.getElementById('printArea').innerHTML = data.map(d => renderFactureHTML(d, computeDateLimite(dateDist, state.config?.delai_paiement||30))).join('');
-    setTimeout(() => { window.print(); setTimeout(()=>document.getElementById('printArea').innerHTML='',1000); }, 200);
-  } catch(e) { toast(e.message, 'error'); }
+
+    const dateLimite = computeDateLimite(dateDist, state.config?.delai_paiement || 30);
+    document.getElementById('printArea').innerHTML =
+      data.map(d => renderFactureHTML(d, dateLimite)).join('');
+
+    await new Promise(r => setTimeout(r, 80));
+
+    window.print();
+
+    setTimeout(() => {
+      loader.style.display = 'none';
+      document.getElementById('printArea').innerHTML = '';
+    }, 500);
+
+  } catch (e) {
+    loader.style.display = 'none';
+    toast(e.message || 'Erreur lors de la préparation de l’impression', 'error');
+  }
 }
+ 
 function renderFactureHTML(d, dateLimite) {
   const f = d.facture, mb = d.membre, rb = d.robinet, fg = d.forage;
   return `<div class="facture-print">
