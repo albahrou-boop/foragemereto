@@ -355,6 +355,139 @@
 }
 .password-toggle:hover { background: #edf2f7; color: #1e88e5; }
 
+/* ===== COULEURS DES MODULES ACCUEIL ===== */
+.modules-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 18px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.module-card {
+  border-radius: 14px;
+  padding: 22px 20px 20px 20px;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 170px;
+  position: relative;
+  overflow: hidden;
+  color: white;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.10);
+  border: none;
+}
+
+.module-card::before {
+  content: '';
+  position: absolute;
+  top: -40px;
+  right: -40px;
+  width: 120px;
+  height: 120px;
+  background: rgba(255,255,255,0.14);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.module-card:hover {
+  transform: translateY(-4px) scale(1.01);
+  box-shadow: 0 12px 26px rgba(0,0,0,0.22);
+  filter: brightness(1.06);
+}
+
+.module-card:active {
+  transform: translateY(-2px) scale(0.99);
+}
+
+.module-card .module-icon {
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255,255,255,0.22);
+  border-radius: 50%;
+  font-size: 28px;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.module-card .module-title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: white;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.15);
+}
+
+.module-card .module-desc {
+  font-size: 12.5px;
+  color: rgba(255,255,255,0.92);
+  line-height: 1.45;
+  flex: 1;
+}
+
+.module-card .module-arrow {
+  margin-top: auto;
+  align-self: flex-end;
+  font-size: 20px;
+  font-weight: 700;
+  color: rgba(255,255,255,0.95);
+  opacity: 0.7;
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.module-card:hover .module-arrow {
+  opacity: 1;
+  transform: translateX(4px);
+}
+
+/* Couleurs par module */
+.module-card.mod-dashboard {
+  background: linear-gradient(135deg, #42a5f5 0%, #1565c0 100%);
+}
+.module-card.mod-parametrage {
+  background: linear-gradient(135deg, #78909c 0%, #37474f 100%);
+}
+.module-card.mod-membres {
+  background: linear-gradient(135deg, #66bb6a 0%, #2e7d32 100%);
+}
+.module-card.mod-collectes {
+  background: linear-gradient(135deg, #ffa726 0%, #e65100 100%);
+}
+.module-card.mod-factures {
+  background: linear-gradient(135deg, #ab47bc 0%, #6a1b9a 100%);
+}
+.module-card.mod-paiements {
+  background: linear-gradient(135deg, #26a69a 0%, #00695c 100%);
+}
+.module-card.mod-utilisateurs {
+  background: linear-gradient(135deg, #ec407a 0%, #ad1457 100%);
+}
+
+@media (max-width: 600px) {
+  .modules-grid {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+  }
+  .module-card {
+    padding: 16px 14px;
+    min-height: 140px;
+    border-radius: 12px;
+  }
+  .module-card .module-icon {
+    width: 42px;
+    height: 42px;
+    font-size: 22px;
+  }
+  .module-card .module-title { font-size: 14px; }
+  .module-card .module-desc { font-size: 11px; line-height: 1.35; }
+  .module-card .module-arrow { font-size: 16px; }
+}
+
 </style>
 </head>
 <body>
@@ -417,62 +550,61 @@
   <main class="app-main">
         <!-- ============ ACCUEIL (MODULES) ============ -->
     <section id="homeView" class="view-panel">
-      <div class="home-welcome">
-        <img src="logo.svg" alt="GESTEAU" class="logo-home">
-        <h2>Bienvenue dans GESTEAU</h2>
-        <p>Choisissez un module pour commencer</p>
-      </div>
-      <div class="modules-grid">
-        <div class="module-card mod-dashboard admin-only" onclick="showView('dashboard')">
-          <div class="module-icon">📊</div>
-          <div class="module-title">Tableau de bord</div>
-          <div class="module-desc">Vue d'ensemble : membres, factures, impayés et statistiques clés.</div>
-          <div class="module-arrow">→</div>
-        </div>
+  <div class="home-welcome">
+    <h2>Bienvenue dans GESTEAU</h2>
+    <p>Choisissez un module pour commencer</p>
+  </div>
+  <div class="modules-grid">
+    <div class="module-card mod-dashboard admin-only" onclick="showView('dashboard')">
+      <div class="module-icon">📊</div>
+      <div class="module-title">Tableau de bord</div>
+      <div class="module-desc">Vue d'ensemble : membres, factures, impayés et statistiques clés.</div>
+      <div class="module-arrow">→</div>
+    </div>
 
-        <div class="module-card mod-parametrage admin-only" onclick="showView('parametrage')">
-          <div class="module-icon">⚙️</div>
-          <div class="module-title">Paramétrage</div>
-          <div class="module-desc">Forages, tarifs du m³ et délai de paiement.</div>
-          <div class="module-arrow">→</div>
-        </div>
+    <div class="module-card mod-parametrage admin-only" onclick="showView('parametrage')">
+      <div class="module-icon">⚙️</div>
+      <div class="module-title">Paramétrage</div>
+      <div class="module-desc">Forages, tarifs du m³ et délai de paiement.</div>
+      <div class="module-arrow">→</div>
+    </div>
 
-        <div class="module-card mod-membres admin-only" onclick="showView('membres')">
-          <div class="module-icon">👥</div>
-          <div class="module-title">Membres</div>
-          <div class="module-desc">Gestion des membres et de leurs compteurs.</div>
-          <div class="module-arrow">→</div>
-        </div>
+    <div class="module-card mod-membres admin-only" onclick="showView('membres')">
+      <div class="module-icon">👥</div>
+      <div class="module-title">Membres</div>
+      <div class="module-desc">Gestion des membres et de leurs compteurs.</div>
+      <div class="module-arrow">→</div>
+    </div>
 
-        <div class="module-card mod-collectes" onclick="showView('collectes')">
-          <div class="module-icon">📝</div>
-          <div class="module-title">Collectes</div>
-          <div class="module-desc">Saisir les relevés et générer les factures.</div>
-          <div class="module-arrow">→</div>
-        </div>
+    <div class="module-card mod-collectes" onclick="showView('collectes')">
+      <div class="module-icon">📝</div>
+      <div class="module-title">Collectes</div>
+      <div class="module-desc">Saisir les relevés et générer les factures.</div>
+      <div class="module-arrow">→</div>
+    </div>
 
-        <div class="module-card mod-factures" onclick="showView('factures')">
-          <div class="module-icon">🧾</div>
-          <div class="module-title">Factures</div>
-          <div class="module-desc">Consulter et imprimer les factures.</div>
-          <div class="module-arrow">→</div>
-        </div>
+    <div class="module-card mod-factures" onclick="showView('factures')">
+      <div class="module-icon">🧾</div>
+      <div class="module-title">Factures</div>
+      <div class="module-desc">Consulter et imprimer les factures.</div>
+      <div class="module-arrow">→</div>
+    </div>
 
-        <div class="module-card mod-paiements admin-only" onclick="showView('paiements')">
-          <div class="module-icon">💰</div>
-          <div class="module-title">Paiements</div>
-          <div class="module-desc">Encaisser les paiements et suivre l'historique.</div>
-          <div class="module-arrow">→</div>
-        </div>
+    <div class="module-card mod-paiements admin-only" onclick="showView('paiements')">
+      <div class="module-icon">💰</div>
+      <div class="module-title">Paiements</div>
+      <div class="module-desc">Encaisser les paiements et suivre l'historique.</div>
+      <div class="module-arrow">→</div>
+    </div>
 
-        <div class="module-card mod-utilisateurs admin-only" onclick="showView('utilisateurs')">
-          <div class="module-icon">👤</div>
-          <div class="module-title">Utilisateurs</div>
-          <div class="module-desc">Gérer les comptes administrateurs et agents.</div>
-          <div class="module-arrow">→</div>
-        </div>
-      </div>
-    </section>
+    <div class="module-card mod-utilisateurs admin-only" onclick="showView('utilisateurs')">
+      <div class="module-icon">👤</div>
+      <div class="module-title">Utilisateurs</div>
+      <div class="module-desc">Gérer les comptes administrateurs et agents.</div>
+      <div class="module-arrow">→</div>
+    </div>
+  </div>
+</section>
 
     <!-- ============ ESPACE PROPRIÉTAIRE ============ -->
     <section id="ownerView" class="view-panel hidden">
